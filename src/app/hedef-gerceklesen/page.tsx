@@ -3016,7 +3016,7 @@ function DashboardCategoryHoverTable({
             ? formatPercent(row.projectedPercent)
             : "-"}
         </td>
-        <td>{summary.targetUpdating ? "Güncelleniyor" : dailyMinimum !== null ? formatNumber(dailyMinimum) : "-"}</td>
+        <td>{row.targetUpdating ? "Güncelleniyor" : dailyMinimum !== null ? formatNumber(dailyMinimum) : "-"}</td>
       </>
     );
   };

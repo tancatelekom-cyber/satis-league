@@ -2315,8 +2315,8 @@ function buildEmployeePrimeForecast(
     monthlyDeductionProjectedAmount,
     monthlyNetCurrentReward,
     monthlyNetProjectedReward,
-    totalCurrentReward: monthlyNetCurrentReward + livePrimeCurrentReward,
-    totalProjectedReward: monthlyNetProjectedReward + livePrimeProjectedReward,
+    totalCurrentReward: monthlyNetCurrentReward,
+    totalProjectedReward: monthlyNetProjectedReward,
     monthlyDeductionCurrentReasons: monthlyCurrentDeduction.reasons,
     monthlyDeductionProjectedReasons: monthlyProjectedDeduction.reasons
   } satisfies EmployeePrimeForecast;
@@ -4795,48 +4795,6 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                   </div>
                 </article>
 
-                {effectiveView === "employee" && employeeLivePrimeRankingSummaries.length ? (
-                  <details className="campaign-section-card goal-ranking-card goal-live-prime-ranking-card">
-                    <summary className="goal-live-prime-ranking-summary">
-                      <div className="goal-section-head">
-                        <h2>Canli Primler Siralamasi</h2>
-                        <span>Ana siralama ve degerlendirmeden ayri gosterilir</span>
-                      </div>
-                      <span className="goal-live-prime-ranking-caret">v</span>
-                    </summary>
-
-                    <div className="goal-live-prime-ranking-export">
-                      <a
-                        className="button-secondary export-link-button"
-                        href="/api/hedef-gerceklesen/canli-primler-excel"
-                      >
-                        Excele Indir
-                      </a>
-                    </div>
-
-                    <div className="goal-ranking-list goal-live-prime-ranking-list">
-                      {employeeLivePrimeRankingSummaries.map((summary, index) => (
-                        <a
-                          key={`live-prime-${summary.name}`}
-                          className={`goal-ranking-row goal-live-prime-ranking-row ${
-                            summary.name === activeEmployeeName ? "goal-ranking-row-active" : ""
-                          }`}
-                          href={buildHref("employee", { employee: summary.name, panel: "detail" })}
-                        >
-                          <span className="goal-rank-badge">{index + 1}</span>
-                          <div className="goal-ranking-main">
-                            <strong>{summary.name}</strong>
-                            <span>{`Gerceklesen ${formatNumber(summary.actual)}`}</span>
-                          </div>
-                          <strong className="goal-ranking-score">
-                            {formatNumber(summary.actual)}
-                          </strong>
-                        </a>
-                      ))}
-                    </div>
-                  </details>
-                ) : null}
-
                 {effectiveView === "employee" && isAdminViewer && employeePrimeRankingSummaries.length ? (
                   <details className="campaign-section-card goal-ranking-card goal-live-prime-ranking-card" open>
                     <summary className="goal-live-prime-ranking-summary">
@@ -4876,9 +4834,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                               }`}
                             </span>
                             <span>
-                              {`Uretim ${formatCurrency(summary.productionPrimeCurrentReward)} | Canli ${formatCurrency(
-                                summary.livePrimeCurrentReward
-                              )} | Aksesuar ${formatCurrency(summary.accessoryPrimeCurrentReward)}`}
+                              {`Uretim ${formatCurrency(summary.productionPrimeCurrentReward)} | Aksesuar ${formatCurrency(summary.accessoryPrimeCurrentReward)}`}
                             </span>
                           </div>
                           <strong className="goal-ranking-score">
@@ -5563,7 +5519,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                   <div className="goal-company-trend-panel">
                     <div className="goal-live-prime-head">
                       <h3>Prim Ongoru</h3>
-                      <span>Uretim puani, canli prim ve aksesuar karlilik bazli mevcut ve ay sonu prim tahmini</span>
+                      <span>Uretim puani ve aksesuar karlilik bazli mevcut ve ay sonu prim tahmini</span>
                     </div>
 
                       <div className="goal-company-trend-table-wrap">
@@ -5630,39 +5586,13 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                             <td>{formatCurrency(employeePrimeForecast.monthlyNetProjectedReward)}</td>
                             <td>Uretim puani kazanimi + aksesuar karlilik primi - sadece uretim puani kesintisi</td>
                           </tr>
-                          <tr>
-                            <td colSpan={4} className="goal-employee-prime-forecast-live-prime-cell">
-                              <details className="goal-employee-prime-forecast-live-prime-details">
-                                <summary className="goal-employee-prime-forecast-live-prime-summary">
-                                  <span className="goal-employee-prime-forecast-live-prime-title">Canli Prim</span>
-                                  <span className="goal-employee-prime-forecast-live-prime-values">
-                                    <span>{formatCurrency(employeePrimeForecast.livePrimeCurrentReward)}</span>
-                                    <span>{formatCurrency(employeePrimeForecast.livePrimeProjectedReward)}</span>
-                                  </span>
-                                  <span className="goal-employee-prime-forecast-live-prime-action">
-                                    <span>Kirilimi ac</span>
-                                    <span className="goal-employee-prime-forecast-live-prime-caret">v</span>
-                                  </span>
-                                </summary>
-                                <div className="goal-employee-prime-forecast-live-prime-meta">
-                                  Canli prim sheetindeki calisilan gun {formatNumber(livePrimeSettings.workedDays)} / toplam gun{" "}
-                                  {formatNumber(livePrimeSettings.totalDays)} temposuna gore hesaplandi.
-                                </div>
-                                {employeeLivePrimeCategorySummaries.length ? (
-                                  <div className="goal-live-prime-panel goal-live-prime-panel-inline">
-                                    <GoalActualOnlyCategoryCards categories={employeeLivePrimeCategorySummaries} />
-                                  </div>
-                                ) : null}
-                              </details>
-                            </td>
-                          </tr>
                         </tbody>
                         <tfoot>
                           <tr>
                             <th>Primler Toplami</th>
                             <td>{formatCurrency(employeePrimeForecast.totalCurrentReward)}</td>
                             <td>{formatCurrency(employeePrimeForecast.totalProjectedReward)}</td>
-                            <td>Aylik prim neti + canli prim toplami</td>
+                            <td>Uretim puani ve aksesuar primi net toplami</td>
                           </tr>
                         </tfoot>
                       </table>

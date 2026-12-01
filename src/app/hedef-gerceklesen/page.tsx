@@ -5126,7 +5126,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                     {isCurrentMonth && employeeDailyNeedSummaryRows.length ? (
                       <div className="goal-company-trend-panel goal-employee-daily-needs-panel">
                         <div className="goal-live-prime-head">
-                          <h3>Personel Gunluk Ihtiyaclari</h3>
+                          <h3>Günlük İhtiyaç</h3>
                           <span>Hedefli kalemler icin bugunden ay sonuna gereken gunluk minimum tempo</span>
                         </div>
                         <EmployeeDailyNeedsTable rows={employeeDailyNeedSummaryRows} />

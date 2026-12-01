@@ -2281,20 +2281,11 @@ function buildEmployeePrimeForecast(
   const accessoryProjectedReward = accessoryProjectedBase * (accessoryProjectedRate / 100);
   const monthlyGrossCurrentReward = productionCurrentReward + accessoryCurrentReward;
   const monthlyGrossProjectedReward = productionProjectedReward + accessoryProjectedReward;
-  const monthlyCurrentDeduction = resolveMonthlyPrimeDeduction(
-    employeeCategories,
-    livePrimeSettings.monthlyPrimeDeductionRules,
-    "actual"
-  );
-  const monthlyProjectedDeduction = resolveMonthlyPrimeDeduction(
-    employeeCategories,
-    livePrimeSettings.monthlyPrimeDeductionRules,
-    "projectedActual"
-  );
-  const monthlyDeductionCurrentAmount = productionCurrentReward * (monthlyCurrentDeduction.totalRate / 100);
-  const monthlyDeductionProjectedAmount = productionProjectedReward * (monthlyProjectedDeduction.totalRate / 100);
-  const monthlyNetCurrentReward = Math.max(monthlyGrossCurrentReward - monthlyDeductionCurrentAmount, 0);
-  const monthlyNetProjectedReward = Math.max(monthlyGrossProjectedReward - monthlyDeductionProjectedAmount, 0);
+  // Personnel rewards no longer apply production-point deduction conditions.
+  const monthlyDeductionCurrentAmount = 0;
+  const monthlyDeductionProjectedAmount = 0;
+  const monthlyNetCurrentReward = monthlyGrossCurrentReward;
+  const monthlyNetProjectedReward = monthlyGrossProjectedReward;
 
   return {
     productionCurrentReward,
@@ -2309,16 +2300,16 @@ function buildEmployeePrimeForecast(
     accessoryProjectedReward,
     monthlyGrossCurrentReward,
     monthlyGrossProjectedReward,
-    monthlyDeductionCurrentRate: monthlyCurrentDeduction.totalRate,
-    monthlyDeductionProjectedRate: monthlyProjectedDeduction.totalRate,
+    monthlyDeductionCurrentRate: 0,
+    monthlyDeductionProjectedRate: 0,
     monthlyDeductionCurrentAmount,
     monthlyDeductionProjectedAmount,
     monthlyNetCurrentReward,
     monthlyNetProjectedReward,
     totalCurrentReward: monthlyNetCurrentReward,
     totalProjectedReward: monthlyNetProjectedReward,
-    monthlyDeductionCurrentReasons: monthlyCurrentDeduction.reasons,
-    monthlyDeductionProjectedReasons: monthlyProjectedDeduction.reasons
+    monthlyDeductionCurrentReasons: [],
+    monthlyDeductionProjectedReasons: []
   } satisfies EmployeePrimeForecast;
 }
 
@@ -5565,26 +5556,10 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                             <td>Uretim puani kazanimi + aksesuar karlilik primi brut toplami</td>
                           </tr>
                           <tr>
-                            <th>Uretim Puani Kesintisi</th>
-                            <td>{formatCurrency(employeePrimeForecast.monthlyDeductionCurrentAmount)}</td>
-                            <td>{formatCurrency(employeePrimeForecast.monthlyDeductionProjectedAmount)}</td>
-                            <td>
-                              {employeePrimeForecast.monthlyDeductionCurrentRate > 0 ||
-                              employeePrimeForecast.monthlyDeductionProjectedRate > 0
-                                ? `Kesinti oranı mevcut %${formatNumber(employeePrimeForecast.monthlyDeductionCurrentRate)} | ay sonu %${formatNumber(
-                                    employeePrimeForecast.monthlyDeductionProjectedRate
-                                  )}. ${
-                                    employeePrimeForecast.monthlyDeductionProjectedReasons.join(" | ") ||
-                                    employeePrimeForecast.monthlyDeductionCurrentReasons.join(" | ")
-                                  }`
-                                : "Kesinti koşulu oluşmadı."}
-                            </td>
-                          </tr>
-                          <tr>
                             <th>Aylik Prim Neti</th>
                             <td>{formatCurrency(employeePrimeForecast.monthlyNetCurrentReward)}</td>
                             <td>{formatCurrency(employeePrimeForecast.monthlyNetProjectedReward)}</td>
-                            <td>Uretim puani kazanimi + aksesuar karlilik primi - sadece uretim puani kesintisi</td>
+                            <td>Uretim puani kazanimi + aksesuar karlilik primi</td>
                           </tr>
                         </tbody>
                         <tfoot>

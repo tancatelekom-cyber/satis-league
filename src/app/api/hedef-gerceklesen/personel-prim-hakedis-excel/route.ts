@@ -397,22 +397,11 @@ function buildEmployeePrimeForecast(
   const accessoryProjectedReward = accessoryProjectedBase * (accessoryProjectedRate / 100);
   const monthlyGrossCurrentReward = productionCurrentReward + accessoryCurrentReward;
   const monthlyGrossProjectedReward = productionProjectedReward + accessoryProjectedReward;
-  const monthlyCurrentDeduction = resolveMonthlyPrimeDeduction(
-    employeeCategories,
-    livePrimeSettings.monthlyPrimeDeductionRules,
-    "actual"
-  );
-  const monthlyProjectedDeduction = resolveMonthlyPrimeDeduction(
-    employeeCategories,
-    livePrimeSettings.monthlyPrimeDeductionRules,
-    "projectedActual"
-  );
-  const monthlyDeductionCurrentRate = monthlyCurrentDeduction.totalRate;
-  const monthlyDeductionProjectedRate = monthlyProjectedDeduction.totalRate;
-  const monthlyDeductionCurrentAmount = productionCurrentReward * (monthlyDeductionCurrentRate / 100);
-  const monthlyDeductionProjectedAmount = productionProjectedReward * (monthlyDeductionProjectedRate / 100);
-  const monthlyNetCurrentReward = Math.max(monthlyGrossCurrentReward - monthlyDeductionCurrentAmount, 0);
-  const monthlyNetProjectedReward = Math.max(monthlyGrossProjectedReward - monthlyDeductionProjectedAmount, 0);
+  // Personnel rewards no longer apply production-point deduction conditions.
+  const monthlyDeductionCurrentAmount = 0;
+  const monthlyDeductionProjectedAmount = 0;
+  const monthlyNetCurrentReward = monthlyGrossCurrentReward;
+  const monthlyNetProjectedReward = monthlyGrossProjectedReward;
 
   return {
     productionCurrentReward,
@@ -427,26 +416,16 @@ function buildEmployeePrimeForecast(
     accessoryProjectedReward,
     monthlyGrossCurrentReward,
     monthlyGrossProjectedReward,
-    monthlyDeductionCurrentRate,
-    monthlyDeductionProjectedRate,
+    monthlyDeductionCurrentRate: 0,
+    monthlyDeductionProjectedRate: 0,
     monthlyDeductionCurrentAmount,
     monthlyDeductionProjectedAmount,
     monthlyNetCurrentReward,
     monthlyNetProjectedReward,
     totalCurrentReward: monthlyNetCurrentReward,
     totalProjectedReward: monthlyNetProjectedReward,
-    monthlyDeductionCurrentDetails: monthlyCurrentDeduction.details.map((detail) => ({
-      categoryTitle: detail.categoryTitle,
-      deductionPercent: detail.deductionPercent,
-      deductionAmount: detail.triggered ? productionCurrentReward * (detail.deductionPercent / 100) : 0,
-      triggered: detail.triggered
-    })),
-    monthlyDeductionProjectedDetails: monthlyProjectedDeduction.details.map((detail) => ({
-      categoryTitle: detail.categoryTitle,
-      deductionPercent: detail.deductionPercent,
-      deductionAmount: detail.triggered ? productionProjectedReward * (detail.deductionPercent / 100) : 0,
-      triggered: detail.triggered
-    }))
+    monthlyDeductionCurrentDetails: [],
+    monthlyDeductionProjectedDetails: []
   } satisfies EmployeePrimeForecast;
 }
 
@@ -531,10 +510,6 @@ export async function GET() {
           a.employeeName.localeCompare(b.employeeName, "tr")
       );
 
-    const deductionCategoryTitles = Array.from(
-      new Set(livePrimeSettings.monthlyPrimeDeductionRules.map((rule) => rule.categoryTitle.trim()).filter(Boolean))
-    );
-
     const csv = buildCsv([
       [
         "Sira",
@@ -545,9 +520,6 @@ export async function GET() {
         "Ay Sonu Uretim Prim",
         "Aksesuar Prim",
         "Ay Sonu Aksesuar Prim",
-        "Toplam Kesinti",
-        "Ay Sonu Toplam Kesinti",
-        ...deductionCategoryTitles.flatMap((title) => [`${title} Kesinti`, `${title} Ay Sonu Kesinti`])
       ],
       ...rankingRows.map((row, index) => [
         String(index + 1),
@@ -558,25 +530,6 @@ export async function GET() {
         formatCurrency(row.productionProjected),
         formatCurrency(row.accessoryCurrent),
         formatCurrency(row.accessoryProjected),
-        formatCurrency(row.monthlyDeductionCurrentAmount),
-        formatCurrency(row.monthlyDeductionProjectedAmount),
-        ...deductionCategoryTitles.flatMap((title) => {
-          const currentDetail = row.monthlyDeductionCurrentDetails.find(
-            (detail) => normalizeCategoryKey(detail.categoryTitle) === normalizeCategoryKey(title)
-          );
-          const projectedDetail = row.monthlyDeductionProjectedDetails.find(
-            (detail) => normalizeCategoryKey(detail.categoryTitle) === normalizeCategoryKey(title)
-          );
-
-          return [
-            currentDetail?.triggered
-              ? `%${currentDetail.deductionPercent} | ${formatCurrency(currentDetail.deductionAmount)}`
-              : "-",
-            projectedDetail?.triggered
-              ? `%${projectedDetail.deductionPercent} | ${formatCurrency(projectedDetail.deductionAmount)}`
-              : "-"
-          ];
-        })
       ])
     ]);
 

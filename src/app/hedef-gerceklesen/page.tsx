@@ -3786,7 +3786,11 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
   const currentPeriod = getIstanbulPeriodMonth();
   const requestedPeriod = String(params?.period ?? "");
   let period = resolveGoalReportPeriod(requestedPeriod, currentPeriod, []);
-  const buildHref = (view: string, options?: Parameters<typeof buildPeriodHref>[1]) => buildPeriodHref(view, { ...options, period });
+  const buildHref = (view: string, options?: Parameters<typeof buildPeriodHref>[1]) => buildPeriodHref(view, {
+    ...options,
+    // An automatic company/store month must not override the latest personnel month.
+    period: view !== effectiveView && !requestedPeriod ? undefined : period
+  });
   const selectedView = String(params?.view ?? "").trim();
   const selectedEmployee = String(params?.employee ?? "").trim();
   const selectedStore = String(params?.store ?? "").trim();

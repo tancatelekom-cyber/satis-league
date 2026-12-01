@@ -84,3 +84,10 @@ test('quarter totals include matching monthly rows only', async () => {
   assert.equal(summary.actual, 120);
   assert.equal((await goals.fetchGoalStoreRows('2026-Q3')).length, 0);
 });
+
+ test('automatic opening always selects latest valid source month across year boundaries', () => {
+  assert.equal(periods.resolveGoalReportPeriod('', '2026-11', ['2026-11','2026-12']), '2026-12');
+  assert.equal(periods.resolveGoalReportPeriod('', '2026-12', ['2026-11','2026-12','2027-01']), '2027-01');
+  assert.equal(periods.resolveGoalReportPeriod('', '2026-12', ['invalid','2026-13','2026-11']), '2026-11');
+  assert.equal(periods.resolveGoalReportPeriod('2026-11', '2026-12', ['2026-11','2026-12']), '2026-11');
+ });

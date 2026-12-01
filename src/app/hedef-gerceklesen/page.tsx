@@ -8,7 +8,6 @@ import { CompanyDailyNeedsTable } from "@/components/evaluation/company-daily-ne
 import { CompanyTrendCategoryFilter } from "@/components/evaluation/company-trend-category-filter";
 import { DashboardShareButton } from "@/components/evaluation/dashboard-share-button";
 import { DashboardCategoryInteractiveGrid } from "@/components/evaluation/dashboard-category-interactive-grid";
-import { FormattedCoachingText } from "@/components/evaluation/formatted-coaching-text";
 import { SpeakCoachingButton } from "@/components/evaluation/speak-coaching-button";
 import { StoreDailyNeedsTable } from "@/components/evaluation/store-daily-needs-table";
 import { FilterSelectNav } from "@/components/ui/filter-select-nav";
@@ -5260,14 +5259,8 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                   </div>
                 ) : null}
 
-                {isCurrentMonth && detailCategorySummaries.length && effectiveView === "employee" ? (
+                {isCurrentMonth && detailCategorySummaries.length && effectiveView === "employee" && (shouldShowDocumentIssueAlert || detailZeroActualItems.length > 0) ? (
                   <div className="evaluation-card">
-                    <div className="evaluation-card-head">
-                      <strong>{detailCardTitle}</strong>
-                    </div>
-
-                    <FormattedCoachingText text={detailCoachingText} />
-
                     {shouldShowDocumentIssueAlert ? (
                       <a href="/eksik-evrak" className="evaluation-zero-alert goal-document-issue-alert goal-document-issue-link">
                         <strong>Evrak Uyarin Var</strong>
@@ -5299,10 +5292,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                       </div>
                     ) : null}
 
-                    <div className="evaluation-card-actions evaluation-card-actions-bottom">
-                      <SpeakCoachingButton text={detailCoachingText} />
-                      <CopyCoachingButton text={detailCoachingText} />
-                    </div>
+
                   </div>
                 ) : null}
 
@@ -5480,21 +5470,6 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                     <div className="evaluation-card-actions evaluation-card-actions-bottom">
                       <SpeakCoachingButton text={detailCoachingText} />
                     </div>
-                  </div>
-                ) : null}
-
-                {isCurrentMonth && effectiveView === "employee" ? (
-                  <div className="goal-company-trend-panel">
-                    <div className="goal-live-prime-head">
-                      <h3>Sube Gunluk Ihtiyaclari</h3>
-                      <span>Kendi subenin hedefli kalemler icin gunluk gereken adet / tutar</span>
-                    </div>
-
-                    {employeeStoreDailyNeedSummaryRows.length ? (
-                      <StoreDailyNeedsTable rows={employeeStoreDailyNeedSummaryRows} />
-                    ) : (
-                      <p className="subtle">Bu sube icin hedef tanimli kalem bulunamadi.</p>
-                    )}
                   </div>
                 ) : null}
 

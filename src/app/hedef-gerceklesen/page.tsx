@@ -1,3 +1,4 @@
+import { calculatePersonnelExtraPrime, type PersonnelPrimeScales } from "@/lib/personnel-prime";
 import { aggregateGoalPersonnelYear, aggregateGoalStoreYear, goalPeriodMatches, goalPeriodLabel, resolveGoalReportPeriod } from "@/lib/goal-periods";
 import { Fragment, type CSSProperties } from "react";
 import { PersonnelQueryPanel } from "@/components/evaluation/personnel-query-panel";
@@ -143,6 +144,7 @@ type StoreEmployeeProductionPlan = {
 };
 
 type GoalLivePrimeSettings = {
+  personnelScales?: PersonnelPrimeScales;
   workedDays: number;
   totalDays: number;
   accessoryScaleRows: Array<{
@@ -157,6 +159,7 @@ type GoalLivePrimeSettings = {
 };
 
 type EmployeePrimeForecast = {
+  extraPrime: ReturnType<typeof calculatePersonnelExtraPrime>;
   productionCurrentReward: number;
   productionProjectedReward: number;
   livePrimeCurrentReward: number;
@@ -2264,23 +2267,12 @@ function buildEmployeePrimeForecast(
       ? Math.floor((livePrimeCurrentReward / livePrimeWorkedDays) * livePrimeTotalDays)
       : livePrimeCurrentReward;
 
-  const accessoryCategory = employeeCategories.find(
-    (category) => normalizeCategoryKey(category.title) === normalizeCategoryKey("AKSESUAR KARLILIK")
-  );
-  const accessoryCurrentBase = resolveAccessoryBase(accessoryCategory, "actual");
-  const accessoryProjectedBase = resolveAccessoryBase(accessoryCategory, "projectedActual");
-  const accessoryCurrentRate = findLivePrimeAccessoryRate(
-    livePrimeSettings.accessoryScaleRows,
-    accessoryCategory?.actualPercent ?? null
-  );
-  const accessoryProjectedRate = findLivePrimeAccessoryRate(
-    livePrimeSettings.accessoryScaleRows,
-    accessoryCategory?.projectedPercent ?? accessoryCategory?.actualPercent ?? null
-  );
-  const accessoryCurrentReward = accessoryCurrentBase * (accessoryCurrentRate / 100);
-  const accessoryProjectedReward = accessoryProjectedBase * (accessoryProjectedRate / 100);
-  const monthlyGrossCurrentReward = productionCurrentReward + accessoryCurrentReward;
-  const monthlyGrossProjectedReward = productionProjectedReward + accessoryProjectedReward;
+  const extraPrime = calculatePersonnelExtraPrime(employeeCategories, livePrimeSettings.personnelScales);
+  const { currentBase: accessoryCurrentBase, projectedBase: accessoryProjectedBase,
+    currentRate: accessoryCurrentRate, projectedRate: accessoryProjectedRate,
+    currentReward: accessoryCurrentReward, projectedReward: accessoryProjectedReward } = extraPrime.accessory;
+  const monthlyGrossCurrentReward = productionCurrentReward + Object.values(extraPrime).reduce((sum, item) => sum + item.currentReward, 0);
+  const monthlyGrossProjectedReward = productionProjectedReward + Object.values(extraPrime).reduce((sum, item) => sum + item.projectedReward, 0);
   // Personnel rewards no longer apply production-point deduction conditions.
   const monthlyDeductionCurrentAmount = 0;
   const monthlyDeductionProjectedAmount = 0;
@@ -2288,6 +2280,7 @@ function buildEmployeePrimeForecast(
   const monthlyNetProjectedReward = monthlyGrossProjectedReward;
 
   return {
+    extraPrime,
     productionCurrentReward,
     productionProjectedReward,
     livePrimeCurrentReward,
@@ -4826,6 +4819,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                             </span>
                             <span>
                               {`Uretim ${formatCurrency(summary.productionPrimeCurrentReward)} | Aksesuar ${formatCurrency(summary.accessoryPrimeCurrentReward)}`}
+                              {(() => { const extra = employeePrimeForecastMap.get(summary.name)?.extraPrime; return extra ? ` | SOL ${formatCurrency(extra.sol.currentReward)} | Rekontratlama ${formatCurrency(extra.recontract.currentReward)} | Odak ${formatCurrency(extra.focus.currentReward)}` : ''; })()}
                             </span>
                           </div>
                           <strong className="goal-ranking-score">
@@ -5510,7 +5504,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                   <div className="goal-company-trend-panel">
                     <div className="goal-live-prime-head">
                       <h3>Prim Ongoru</h3>
-                      <span>Uretim puani ve aksesuar karlilik bazli mevcut ve ay sonu prim tahmini</span>
+                      <span>Üretim puanı, aksesuar kârlılığı, SOL, rekontratlama ve odak cihaz primleri</span>
                     </div>
 
                       <div className="goal-company-trend-table-wrap">
@@ -5541,25 +5535,30 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                             <td>{formatCurrency(employeePrimeForecast.accessoryCurrentReward)}</td>
                             <td>{formatCurrency(employeePrimeForecast.accessoryProjectedReward)}</td>
                             <td>
-                              Tempo {formatPercent(employeeAccessoryCategory?.actualPercent ?? null)} /{" "}
-                              {formatPercent(employeeAccessoryCategory?.projectedPercent ?? null)} ve sepete taksit haric baz{" "}
+                              Toplam aksesuar kârlılığı {" "}
                               {formatCurrency(employeePrimeForecast.accessoryCurrentBase)} /{" "}
                               {formatCurrency(employeePrimeForecast.accessoryProjectedBase)} uzerinden %{
                                 employeePrimeForecast.accessoryCurrentRate
                               } / %{employeePrimeForecast.accessoryProjectedRate}.
                             </td>
                           </tr>
+                          {([['sol', 'SOL Primi'], ['recontract', 'Rekontratlama Primi'], ['focus', 'Odak Cihaz Primi (TECNO–XİAOMİ)']] as const).map(([key, label]) => {
+                            const item = employeePrimeForecast.extraPrime[key];
+                            return <tr key={key}><th>{label}</th><td>{formatCurrency(item.currentReward)}</td><td>{formatCurrency(item.projectedReward)}</td><td>
+                              {key === 'recontract' ? `${formatNumber(item.currentBase)} / ${formatNumber(item.projectedBase)} adet için ulaşılan skalanın sabit kazanımı.` : `${formatNumber(item.currentBase)} × ${formatCurrency(item.currentRate)} / ${formatNumber(item.projectedBase)} × ${formatCurrency(item.projectedRate)}`}
+                            </td></tr>;
+                          })}
                           <tr>
                             <th>Aylik Prim Ongorusu Toplami</th>
                             <td>{formatCurrency(employeePrimeSubtotalCurrent)}</td>
                             <td>{formatCurrency(employeePrimeSubtotalProjected)}</td>
-                            <td>Uretim puani kazanimi + aksesuar karlilik primi brut toplami</td>
+                            <td>Üretim puanı + aksesuar + SOL + rekontratlama + odak cihaz</td>
                           </tr>
                           <tr>
                             <th>Aylik Prim Neti</th>
                             <td>{formatCurrency(employeePrimeForecast.monthlyNetCurrentReward)}</td>
                             <td>{formatCurrency(employeePrimeForecast.monthlyNetProjectedReward)}</td>
-                            <td>Uretim puani kazanimi + aksesuar karlilik primi</td>
+                            <td>Üretim puanı + aksesuar + SOL + rekontratlama + odak cihaz</td>
                           </tr>
                         </tbody>
                         <tfoot>
@@ -5567,7 +5566,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                             <th>Primler Toplami</th>
                             <td>{formatCurrency(employeePrimeForecast.totalCurrentReward)}</td>
                             <td>{formatCurrency(employeePrimeForecast.totalProjectedReward)}</td>
-                            <td>Uretim puani ve aksesuar primi net toplami</td>
+                            <td>Üretim puanı + aksesuar + SOL + rekontratlama + odak cihaz</td>
                           </tr>
                         </tfoot>
                       </table>

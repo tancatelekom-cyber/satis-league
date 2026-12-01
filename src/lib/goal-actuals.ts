@@ -1,3 +1,4 @@
+import { parsePersonnelPrimeScales, type PersonnelPrimeScales } from "./personnel-prime";
 import { parseGoalPeriod, goalPeriodMatches } from "./goal-periods";
 import { calculateAdjustedGoalTarget } from "@/lib/goal-target-adjustments";
 
@@ -75,6 +76,7 @@ export type GoalMonthlyPrimeDeductionRule = {
 };
 
 export type GoalLivePrimeSettings = {
+  personnelScales?: PersonnelPrimeScales;
   workedDays: number;
   totalDays: number;
   accessoryScaleRows: GoalLivePrimeAccessoryScaleRow[];
@@ -543,64 +545,16 @@ async function fetchGoalProductPointRowsFromSheet() {
     .sort((left, right) => right.points - left.points || left.product.localeCompare(right.product, "tr"));
 }
 
-async function fetchGoalLivePrimeSettingsFromSheet() {
-  const response = await fetch(buildSheetUrl(undefined, LIVE_PRIME_SETTINGS_SHEET_GID), {
-    cache: "no-store",
-    next: { revalidate: 0 },
-    headers: {
-      accept: "text/csv, text/plain, */*",
-      "user-agent": "Mozilla/5.0 (compatible; TancaSuperLigBot/1.0; +https://vercel.app)"
-    }
+async function fetchGoalLivePrimeSettingsFromSheet(): Promise<GoalLivePrimeSettings> {
+  const response = await fetch(buildSheetUrl(undefined, PRODUCTION_REWARD_SHEET_GID), {
+    cache: "no-store", next: { revalidate: 0 },
+    headers: { accept: "text/csv, text/plain, */*" }
   });
-
-  if (!response.ok) {
-    throw new Error(`Canli prim ayarlari sayfasi okunamadi: ${response.status}`);
-  }
-
-  const rows = parseCsv(await response.text());
-  const statsRow = rows[1] ?? rows[0] ?? [];
-  const accessoryScaleRows = rows
-    .slice(1)
-    .map((row): GoalLivePrimeAccessoryScaleRow | null => {
-      const thresholdPercent = parseLocalizedNumber(normalizeText(row[0] ?? ""));
-      const ratePercent = parseLocalizedNumber(normalizeText(row[1] ?? ""));
-
-      if (!thresholdPercent || !ratePercent) {
-        return null;
-      }
-
-      return {
-        thresholdPercent,
-        ratePercent
-      };
-    })
-    .filter((row): row is GoalLivePrimeAccessoryScaleRow => Boolean(row))
-    .sort((left, right) => left.thresholdPercent - right.thresholdPercent);
-  const monthlyPrimeDeductionRules = rows
-    .slice(1)
-    .map((row): GoalMonthlyPrimeDeductionRule | null => {
-      const categoryTitle = normalizeText(row[9] ?? "");
-      const minimumValue = parseLocalizedNumber(normalizeText(row[10] ?? ""));
-      const deductionPercent = parseLocalizedNumber(normalizeText(row[11] ?? ""));
-
-      if (!categoryTitle || !minimumValue || !deductionPercent) {
-        return null;
-      }
-
-      return {
-        categoryTitle,
-        minimumValue,
-        deductionPercent
-      };
-    })
-    .filter((row): row is GoalMonthlyPrimeDeductionRule => Boolean(row));
-
+  if (!response.ok) throw new Error(`Personel prim skalaları okunamadı: ${response.status}`);
   return {
-    workedDays: parseLocalizedNumber(statsRow[5] ?? ""),
-    totalDays: parseLocalizedNumber(statsRow[6] ?? ""),
-    accessoryScaleRows,
-    monthlyPrimeDeductionRules
-  } satisfies GoalLivePrimeSettings;
+    workedDays: 0, totalDays: 0, accessoryScaleRows: [], monthlyPrimeDeductionRules: [],
+    personnelScales: parsePersonnelPrimeScales(parseCsv(await response.text()))
+  };
 }
 
 export const fetchGoalActualRows = fetchGoalActualRowsFromSheet;

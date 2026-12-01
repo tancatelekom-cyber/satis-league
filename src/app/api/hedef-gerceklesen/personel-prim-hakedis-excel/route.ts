@@ -1,3 +1,4 @@
+import { calculatePersonnelExtraPrime, type PersonnelPrimeScales } from "@/lib/personnel-prime";
 import { NextResponse } from "next/server";
 import { buildCsv } from "@/lib/export/csv";
 import {
@@ -51,6 +52,7 @@ type ProductionRewardPlan = {
 };
 
 type EmployeePrimeForecast = {
+  extraPrime: ReturnType<typeof calculatePersonnelExtraPrime>;
   productionCurrentReward: number;
   productionProjectedReward: number;
   livePrimeCurrentReward: number;
@@ -380,23 +382,12 @@ function buildEmployeePrimeForecast(
       ? Math.floor((livePrimeCurrentReward / livePrimeWorkedDays) * livePrimeTotalDays)
       : livePrimeCurrentReward;
 
-  const accessoryCategory = employeeCategories.find(
-    (category) => normalizeCategoryKey(category.title) === normalizeCategoryKey("AKSESUAR KARLILIK")
-  );
-  const accessoryCurrentBase = resolveAccessoryBase(accessoryCategory, "actual");
-  const accessoryProjectedBase = resolveAccessoryBase(accessoryCategory, "projectedActual");
-  const accessoryCurrentRate = findLivePrimeAccessoryRate(
-    livePrimeSettings.accessoryScaleRows,
-    accessoryCategory?.actualPercent ?? null
-  );
-  const accessoryProjectedRate = findLivePrimeAccessoryRate(
-    livePrimeSettings.accessoryScaleRows,
-    accessoryCategory?.projectedPercent ?? accessoryCategory?.actualPercent ?? null
-  );
-  const accessoryCurrentReward = accessoryCurrentBase * (accessoryCurrentRate / 100);
-  const accessoryProjectedReward = accessoryProjectedBase * (accessoryProjectedRate / 100);
-  const monthlyGrossCurrentReward = productionCurrentReward + accessoryCurrentReward;
-  const monthlyGrossProjectedReward = productionProjectedReward + accessoryProjectedReward;
+  const extraPrime = calculatePersonnelExtraPrime(employeeCategories, livePrimeSettings.personnelScales);
+  const { currentBase: accessoryCurrentBase, projectedBase: accessoryProjectedBase,
+    currentRate: accessoryCurrentRate, projectedRate: accessoryProjectedRate,
+    currentReward: accessoryCurrentReward, projectedReward: accessoryProjectedReward } = extraPrime.accessory;
+  const monthlyGrossCurrentReward = productionCurrentReward + Object.values(extraPrime).reduce((sum, item) => sum + item.currentReward, 0);
+  const monthlyGrossProjectedReward = productionProjectedReward + Object.values(extraPrime).reduce((sum, item) => sum + item.projectedReward, 0);
   // Personnel rewards no longer apply production-point deduction conditions.
   const monthlyDeductionCurrentAmount = 0;
   const monthlyDeductionProjectedAmount = 0;
@@ -404,6 +395,7 @@ function buildEmployeePrimeForecast(
   const monthlyNetProjectedReward = monthlyGrossProjectedReward;
 
   return {
+    extraPrime,
     productionCurrentReward,
     productionProjectedReward,
     livePrimeCurrentReward,
@@ -489,6 +481,7 @@ export async function GET() {
 
         return {
           employeeName,
+          extraPrime: forecast.extraPrime,
           currentTotal: forecast.totalCurrentReward,
           projectedTotal: forecast.totalProjectedReward,
           productionCurrent: forecast.productionCurrentReward,
@@ -520,6 +513,9 @@ export async function GET() {
         "Ay Sonu Uretim Prim",
         "Aksesuar Prim",
         "Ay Sonu Aksesuar Prim",
+        "SOL Primi", "Ay Sonu SOL Primi",
+        "Rekontratlama Primi", "Ay Sonu Rekontratlama Primi",
+        "Odak Cihaz Primi", "Ay Sonu Odak Cihaz Primi",
       ],
       ...rankingRows.map((row, index) => [
         String(index + 1),
@@ -530,6 +526,7 @@ export async function GET() {
         formatCurrency(row.productionProjected),
         formatCurrency(row.accessoryCurrent),
         formatCurrency(row.accessoryProjected),
+        ...(["sol", "recontract", "focus"] as const).flatMap(key => [formatCurrency(row.extraPrime[key].currentReward), formatCurrency(row.extraPrime[key].projectedReward)]),
       ])
     ]);
 

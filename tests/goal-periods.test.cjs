@@ -14,6 +14,7 @@ const personnelCsv = 'A,B,C,D,E,F,G,H\nAli,Adet,Hat,100,50,Sube,1,2026-10\nAli,A
 const storeCsv = 'A,B,C,D,E,F,G,H,I,J,K\nSube,Adet,Hat,100,50,E,E,H,,,2026-10\nSube,Adet,Hat,200,70,E,E,H,,,2026-11';
 const goals = load('src/lib/goal-actuals.ts', {
   './goal-periods': periods,
+  './personnel-prime': load('src/lib/personnel-prime.ts'),
   '@/lib/goal-target-adjustments': { calculateAdjustedGoalTarget: (target, increase) => target * (1 + increase / 100) }
 }, { fetch: async url => ({ ok: true, text: async () => url.includes('gid=650800232') ? storeCsv : personnelCsv }) });
 test('parses monthly dates and Turkish month names, rejecting invalid months', () => {

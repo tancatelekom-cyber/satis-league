@@ -42,3 +42,28 @@ export function calculatePersonnelExtraPrime(categories: Category[], scales?: Pe
     focus: pair(focus, scales?.focus, "unit")
   };
 }
+
+export function personnelDailyNeed(summary: Metric & { target: number | null; projectedPercent: number | null; achievementActual?: number }, remainingDays: number, scales?: PersonnelPrimeScales) {
+  const percent = summary.projectedPercent ?? 0;
+  let referenceLabel = "%100 Hedef";
+  let target = summary.target ?? 0;
+  if (percent > 100) {
+    const categoryKey = key(summary.title);
+    const tiers = categoryKey === "AKSESUARKARLILIK" ? scales?.accessory
+      : categoryKey === "SOL" || categoryKey === "TOPLAMSOL" ? scales?.sol
+      : categoryKey === "REKONTRATLAMA" ? scales?.recontract
+      : categoryKey === "TECNOXIAOMI" || categoryKey === "ODAKCIHAZLARTECNOXIAOMI" ? scales?.focus : undefined;
+    if (tiers?.length) {
+      const next = [...tiers].sort((a,b) => a.threshold-b.threshold).find(tier => tier.threshold > (summary.projectedActual ?? summary.actual));
+      if (!next) return { referenceLabel: "En üst skaladasın", dailyRequired: 0 };
+      target = next.threshold;
+      referenceLabel = `${target.toLocaleString("tr-TR")} ${categoryKey === "AKSESUARKARLILIK" ? "TL" : "Adet"} Skalası`;
+    } else {
+      const nextPercent = (Math.floor(percent / 10) + 1) * 10;
+      target = target * nextPercent / 100;
+      referenceLabel = `%${nextPercent} Hedef`;
+    }
+  }
+  const remaining = Math.max(0, target - (summary.achievementActual ?? summary.actual));
+  return { referenceLabel, dailyRequired: remainingDays > 0 ? Math.ceil(remaining / remainingDays) : Math.ceil(remaining) };
+}

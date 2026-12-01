@@ -47,7 +47,7 @@ export function aggregateGoalPersonnelYear(rows: GoalActualRow[]) {
   for (const row of rows) {
     const key = JSON.stringify([row.personnelId || row.employeeName, row.storeName, row.mainCategory, row.subCategory]);
     const previous = groups.get(key);
-    groups.set(key, previous ? { ...previous, target: previous.target === null && row.target === null ? null : (previous.target ?? 0) + (row.target ?? 0), actual: previous.actual + row.actual } : { ...row });
+    groups.set(key, previous ? { ...previous, targetUpdating: previous.targetUpdating || row.targetUpdating, target: previous.target === null && row.target === null ? null : (previous.target ?? 0) + (row.target ?? 0), actual: previous.actual + row.actual } : { ...row });
   }
   return [...groups.values()];
 }

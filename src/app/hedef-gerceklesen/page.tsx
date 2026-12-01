@@ -1,4 +1,4 @@
-import { calculatePersonnelExtraPrime, type PersonnelPrimeScales } from "@/lib/personnel-prime";
+import { personnelDailyNeed, calculatePersonnelExtraPrime, type PersonnelPrimeScales } from "@/lib/personnel-prime";
 import { aggregateGoalPersonnelYear, aggregateGoalStoreYear, goalPeriodMatches, goalPeriodLabel, resolveGoalReportPeriod } from "@/lib/goal-periods";
 import { Fragment, type CSSProperties } from "react";
 import { PersonnelQueryPanel } from "@/components/evaluation/personnel-query-panel";
@@ -71,6 +71,7 @@ type EmployeeSummary = {
 };
 
 type GoalMetricSummary = {
+  targetUpdating?: boolean;
   target: number | null;
   actual: number;
   achievementActual?: number;
@@ -848,9 +849,11 @@ function buildMetricSummary(rows: GoalActualRow[], workedDays: number, totalDays
   const totalTarget = rows.reduce((sum, row) => sum + (row.target ?? 0), 0);
   const totalActual = rows.reduce((sum, row) => sum + row.actual, 0);
   const projectedActual = workedDays > 0 ? Math.floor((totalActual / workedDays) * totalDays) : totalActual;
-  const hasTarget = totalTarget > 0;
+  const targetUpdating = rows.some(row => row.targetUpdating);
+  const hasTarget = !targetUpdating && totalTarget > 0;
 
   return {
+    targetUpdating,
     target: hasTarget ? totalTarget : null,
     actual: totalActual,
     actualPercent: hasTarget ? (totalActual / totalTarget) * 100 : null,
@@ -2047,14 +2050,11 @@ function buildStoreDailyNeedSummaryRows(categories: GoalCategorySummary[], remai
 function buildEmployeeDailyNeedReference(
   summary: GoalCategorySummary,
   rewardRows: GoalProductionRewardRow[],
-  remainingDays: number
+  remainingDays: number,
+  scales?: PersonnelPrimeScales
 ) {
   if (!isProductionPointCategory(summary.title)) {
-    const needRow = buildNeedRows(summary, remainingDays).find((row) => row.threshold === 100);
-    return {
-      referenceLabel: "%100 Hedef",
-      dailyRequired: needRow?.dailyRequired ?? 0
-    };
+    return personnelDailyNeed(summary, remainingDays, scales);
   }
 
   const rewardPlan = buildProductionRewardPlan(summary, rewardRows, remainingDays);
@@ -2076,6 +2076,7 @@ function buildEmployeeDailyNeedReference(
 
   const projectedScaleRow = eligibleScaleRows.find((row) => row.isCurrentProjectedTier) ?? null;
   const nextScaleRow = eligibleScaleRows.find((row) => row.points > rewardPlan.projectedPoints) ?? null;
+  if ((summary.projectedPercent ?? 0) > 100 && !nextScaleRow) return { referenceLabel: "En üst skaladasın", dailyRequired: 0 };
   const targetRow = projectedScaleRow ? nextScaleRow ?? projectedScaleRow : firstScaleRow;
 
   return {
@@ -2087,12 +2088,13 @@ function buildEmployeeDailyNeedReference(
 function buildEmployeeDailyNeedSummaryRows(
   categories: GoalCategorySummary[],
   remainingDays: number,
-  rewardRows: GoalProductionRewardRow[]
+  rewardRows: GoalProductionRewardRow[],
+  scales?: PersonnelPrimeScales
 ) {
   return categories
-    .filter((category) => category.hasTarget)
+    .filter((category) => category.hasTarget || category.targetUpdating)
     .flatMap((category) => {
-      const parentNeed = buildEmployeeDailyNeedReference(category, rewardRows, remainingDays);
+      const parentNeed = category.targetUpdating ? { referenceLabel: "Güncelleniyor", dailyRequired: 0 } : buildEmployeeDailyNeedReference(category, rewardRows, remainingDays, scales);
       const parentRow = {
         title: category.title,
         groupKey: category.title,
@@ -2102,16 +2104,15 @@ function buildEmployeeDailyNeedSummaryRows(
       } satisfies EmployeeDailyNeedSummaryRow;
 
       const childRows = category.children
-        .filter((child) => child.hasTarget)
+        .filter((child) => child.hasTarget || child.targetUpdating)
         .map((child) => {
-          const needRow = buildNeedRows(child, remainingDays).find((row) => row.threshold === 100);
+          const need = child.targetUpdating ? { referenceLabel: "Güncelleniyor", dailyRequired: 0 } : personnelDailyNeed(child, remainingDays, scales);
 
           return {
             title: child.title,
             groupKey: category.title,
             level: 1,
-            referenceLabel: "%100 Hedef",
-            dailyRequired: needRow?.dailyRequired ?? 0
+            ...need
           } satisfies EmployeeDailyNeedSummaryRow;
         });
 
@@ -2334,10 +2335,10 @@ function GoalCategoryCards({
             {hasExpandableBody ? <span className="goal-category-caret">v</span> : null}
 
             <div className="goal-category-metrics">
-              {category.hasTarget ? (
+              {category.hasTarget || category.targetUpdating ? (
                 <span>
                   <small>Hedef</small>
-                  <strong>{formatNumber(category.target)}</strong>
+                  <strong>{category.targetUpdating ? "Güncelleniyor" : formatNumber(category.target)}</strong>
                 </span>
               ) : null}
               <span>
@@ -2468,7 +2469,7 @@ function GoalCategoryCards({
               </div>
             ) : null}
 
-            {!category.hasTarget ? <div className="goal-category-topline"><span>Bu kategoride hedef tanimi yok.</span></div> : null}
+            {!category.hasTarget ? <div className="goal-category-topline"><span>{category.targetUpdating ? "Güncelleniyor" : "Bu kategoride hedef tanimi yok."}</span></div> : null}
             {category.hasTarget && !category.showProjection ? (
               <div className="goal-category-topline">
                 <span>Bu kategoride ay sonu projeksiyonu hesaplanmiyor.</span>
@@ -2484,7 +2485,7 @@ function GoalCategoryCards({
                       <span>{formatNumber(child.actual)}</span>
                     </div>
                     <div className="goal-child-meta">
-                      {child.hasTarget ? <span>Hedef {formatNumber(child.target)}</span> : null}
+                      {child.targetUpdating ? <span>Hedef Güncelleniyor</span> : child.hasTarget ? <span>Hedef {formatNumber(child.target)}</span> : null}
                       <span>Gerceklesen {formatNumber(child.actual)}</span>
                       {child.hasTarget ? <span>Kalan {formatNumber(child.remaining)}</span> : null}
                       {child.hasTarget && child.actualPercent !== null ? <span>Anlik % {formatPercent(child.actualPercent)}</span> : null}
@@ -2592,17 +2593,17 @@ function EmployeeGoalCategoryTable({
         }`}
       >
         <div className="goal-employee-table-cell goal-employee-table-cell-title">{titleNode}</div>
-        <div className="goal-employee-table-cell">{summary.hasTarget ? formatMetricNumber(summary.target) : "-"}</div>
+        <div className="goal-employee-table-cell">{summary.targetUpdating ? "Güncelleniyor" : summary.hasTarget ? formatMetricNumber(summary.target) : "-"}</div>
         <div className="goal-employee-table-cell">{formatMetricNumber(summary.actual)}</div>
-        <div className="goal-employee-table-cell">{summary.hasTarget ? formatMetricNumber(summary.remaining) : "-"}</div>
+        <div className="goal-employee-table-cell">{summary.targetUpdating ? "Güncelleniyor" : summary.hasTarget ? formatMetricNumber(summary.remaining) : "-"}</div>
         <div className="goal-employee-table-cell">
-          {summary.hasTarget && summary.actualPercent !== null ? formatPercent(summary.actualPercent) : "-"}
+          {summary.targetUpdating ? "Güncelleniyor" : summary.hasTarget && summary.actualPercent !== null ? formatPercent(summary.actualPercent) : "-"}
         </div>
         <div className="goal-employee-table-cell">{summary.showProjection ? formatMetricNumber(summary.projectedActual) : "-"}</div>
         <div className={`goal-employee-table-cell ${projectedPercentClass}`}>
-          {summary.hasTarget && summary.showProjection && summary.projectedPercent !== null ? formatPercent(summary.projectedPercent) : "-"}
+          {summary.targetUpdating ? "Güncelleniyor" : summary.hasTarget && summary.showProjection && summary.projectedPercent !== null ? formatPercent(summary.projectedPercent) : "-"}
         </div>
-        <div className="goal-employee-table-cell">{dailyMinimum !== null ? formatNumber(dailyMinimum) : "-"}</div>
+        <div className="goal-employee-table-cell">{summary.targetUpdating ? "Güncelleniyor" : dailyMinimum !== null ? formatNumber(dailyMinimum) : "-"}</div>
       </div>
     );
   };
@@ -2854,7 +2855,7 @@ function EmployeeDailyNeedsTable({ rows }: { rows: EmployeeDailyNeedSummaryRow[]
               </th>
               <td>{row.referenceLabel}</td>
               <td className={row.dailyRequired <= 0 ? "goal-company-trend-good" : ""}>
-                {row.dailyRequired <= 0 ? "Tamamlandi" : formatNumber(row.dailyRequired)}
+                {(row.referenceLabel === "En üst skaladasın" || row.referenceLabel === "Güncelleniyor") ? "—" : row.dailyRequired <= 0 ? "Tamamlandi" : formatNumber(row.dailyRequired)}
               </td>
             </tr>
           ))}
@@ -3015,7 +3016,7 @@ function DashboardCategoryHoverTable({
             ? formatPercent(row.projectedPercent)
             : "-"}
         </td>
-        <td>{dailyMinimum !== null ? formatNumber(dailyMinimum) : "-"}</td>
+        <td>{summary.targetUpdating ? "Güncelleniyor" : dailyMinimum !== null ? formatNumber(dailyMinimum) : "-"}</td>
       </>
     );
   };
@@ -4297,7 +4298,8 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
   const employeeDailyNeedSummaryRows = buildEmployeeDailyNeedSummaryRows(
     employeeCategorySummaries,
     dayStats.remainingDays,
-    productionRewardRows
+    productionRewardRows,
+    livePrimeSettings.personnelScales
   );
   const storeCategorySummaries = buildStoreCategorySummaries(activeStoreRows, dayStats.workedDays, dayStats.totalDays);
   const activeStoreEmployeeRows = activeStoreName

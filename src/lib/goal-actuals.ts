@@ -3,6 +3,7 @@ import { parseGoalPeriod, goalPeriodMatches } from "./goal-periods";
 import { calculateAdjustedGoalTarget } from "@/lib/goal-target-adjustments";
 
 export type GoalActualRow = {
+  targetUpdating?: boolean;
   periodMonth?: string | null;
   personnelId: string;
   employeeName: string;
@@ -247,6 +248,7 @@ async function fetchGoalActualRowsFromSheet(period = getIstanbulPeriodMonth()) {
         storeName,
         mainCategory: mainCategory || "Genel",
         subCategory,
+        targetUpdating: normalizeText(targetRaw).toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes("guncelleniyor"),
         target: target && target > 0 ? target : null,
         actual
       };

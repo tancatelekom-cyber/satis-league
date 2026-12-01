@@ -13,6 +13,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 
 type GoalMetricSummary = {
+  targetUpdating?: boolean;
   target: number | null;
   actual: number;
   actualPercent: number | null;
@@ -159,9 +160,11 @@ function buildMetricSummary(rows: GoalActualRow[], workedDays: number, totalDays
   const totalTarget = rows.reduce((sum, row) => sum + (row.target ?? 0), 0);
   const totalActual = rows.reduce((sum, row) => sum + row.actual, 0);
   const projectedActual = workedDays > 0 ? Math.floor((totalActual / workedDays) * totalDays) : totalActual;
-  const hasTarget = totalTarget > 0;
+  const targetUpdating = rows.some(row => row.targetUpdating);
+  const hasTarget = !targetUpdating && totalTarget > 0;
 
   return {
+    targetUpdating,
     target: hasTarget ? totalTarget : null,
     actual: totalActual,
     actualPercent: hasTarget ? (totalActual / totalTarget) * 100 : null,

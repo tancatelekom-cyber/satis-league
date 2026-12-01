@@ -10,6 +10,19 @@ function load(path, imports = {}, extra = {}) {
   return module.exports;
 }
 const periods = load('src/lib/goal-periods.ts');
+test('pending personnel target blocks percentages without hiding actual sales', () => {
+  const source = fs.readFileSync('src/app/hedef-gerceklesen/page.tsx', 'utf8');
+  const ast = ts.createSourceFile('page.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const fn = ast.statements.find(s => ts.isFunctionDeclaration(s) && s.name?.text === 'buildMetricSummary');
+  const exports = {};
+  vm.runInNewContext(ts.transpileModule(fn.getText(ast) + '\nexport {buildMetricSummary};', {compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText, {exports});
+  const summary = exports.buildMetricSummary([{target:100,actual:10},{target:null,actual:12,targetUpdating:true}],10,30);
+  assert.equal(summary.targetUpdating, true);
+  assert.equal(summary.hasTarget, false);
+  assert.equal(summary.actual, 22);
+  assert.equal(summary.actualPercent, null);
+  assert.equal(summary.projectedPercent, null);
+});
 const personnelCsv = 'A,B,C,D,E,F,G,H\nAli,Adet,Hat,100,50,Sube,1,2026-10\nAli,Adet,Hat,200,70,Sube,1,01.11.2026\nAli,Adet,Hat,50,20,Sube,1,2025-11\nAli,Adet,Hat,20,5,Sube,1,bozuk';
 const storeCsv = 'A,B,C,D,E,F,G,H,I,J,K\nSube,Adet,Hat,100,50,E,E,H,,,2026-10\nSube,Adet,Hat,200,70,E,E,H,,,2026-11';
 const goals = load('src/lib/goal-actuals.ts', {

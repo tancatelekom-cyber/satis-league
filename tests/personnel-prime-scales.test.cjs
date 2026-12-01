@@ -28,3 +28,18 @@ test('standalone SOL avoids counting activation SOL twice; missing and unproject
  assert.equal(calculate([metric('SOL',1,null)],scales).sol.projectedReward,200);
  assert.equal(calculate([],scales).accessory.currentReward,0);
 });
+test('daily needs move to the next percentage tier above forecast for every ordinary category',()=>{
+ const need=exportsPrime.personnelDailyNeed;
+ for(const [forecast,target] of [[100,100],[101,110],[110,120],[125,130],[210,220]]){
+  const result=need({...metric('TERMINAL',50,forecast),target:100,projectedPercent:forecast},10,scales);
+  assert.equal(result.referenceLabel,`%${target} Hedef`);
+  assert.equal(result.dailyRequired,Math.ceil((target-50)/10));
+ }
+});
+test('daily needs use the next configured reward tier and recognize the final tier',()=>{
+ const need=exportsPrime.personnelDailyNeed;
+ assert.equal(need({...metric('SOL',5,9),target:8,projectedPercent:112.5},5,scales).dailyRequired,1);
+ assert.equal(need({...metric('SOL',5,10),target:8,projectedPercent:125},5,scales).referenceLabel,'En üst skaladasın');
+ assert.equal(need({...metric('AKSESUAR KARLILIK',20000,30000),target:25000,projectedPercent:120},10,scales).dailyRequired,1500);
+ assert.equal(need({...metric('REKONTRATLAMA',30,55),target:40,projectedPercent:137.5},10,scales).dailyRequired,3);
+});

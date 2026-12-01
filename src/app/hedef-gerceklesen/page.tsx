@@ -4279,12 +4279,6 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
             livePrimeSettings
           )
         : null;
-    const employeePrimeSubtotalCurrent = employeePrimeForecast
-      ? employeePrimeForecast.monthlyGrossCurrentReward
-      : 0;
-    const employeePrimeSubtotalProjected = employeePrimeForecast
-      ? employeePrimeForecast.monthlyGrossProjectedReward
-      : 0;
   const employeeStoreRows = employeeScopedStoreCode
     ? filteredStoreRows.filter((row) => normalizeStoreKey(row.storeCode) === normalizeStoreKey(employeeScopedStoreCode))
     : [];
@@ -5548,18 +5542,6 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                               {key === 'recontract' ? `${formatNumber(item.currentBase)} / ${formatNumber(item.projectedBase)} adet için ulaşılan skalanın sabit kazanımı.` : `${formatNumber(item.currentBase)} × ${formatCurrency(item.currentRate)} / ${formatNumber(item.projectedBase)} × ${formatCurrency(item.projectedRate)}`}
                             </td></tr>;
                           })}
-                          <tr>
-                            <th>Aylik Prim Ongorusu Toplami</th>
-                            <td>{formatCurrency(employeePrimeSubtotalCurrent)}</td>
-                            <td>{formatCurrency(employeePrimeSubtotalProjected)}</td>
-                            <td>Üretim puanı + aksesuar + SOL + rekontratlama + odak cihaz</td>
-                          </tr>
-                          <tr>
-                            <th>Aylik Prim Neti</th>
-                            <td>{formatCurrency(employeePrimeForecast.monthlyNetCurrentReward)}</td>
-                            <td>{formatCurrency(employeePrimeForecast.monthlyNetProjectedReward)}</td>
-                            <td>Üretim puanı + aksesuar + SOL + rekontratlama + odak cihaz</td>
-                          </tr>
                         </tbody>
                         <tfoot>
                           <tr>

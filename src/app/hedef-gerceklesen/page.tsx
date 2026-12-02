@@ -1,3 +1,4 @@
+import { PersonnelProductSummary } from "@/components/evaluation/personnel-product-summary";
 import { fetchTerminalDetails, terminalKind, type TerminalDetails } from "@/lib/terminal-sales-details";
 import { TerminalModelTable } from "@/components/evaluation/terminal-model-table";
 import { personnelDailyNeed, calculatePersonnelExtraPrime, type PersonnelPrimeScales } from "@/lib/personnel-prime";
@@ -5139,6 +5140,10 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                       productionRewardRows={productionRewardRows}
                       productPointRows={productPointRows}
                     />
+
+                    {isCurrentMonth ? <PersonnelProductSummary personnelIds={canViewAll
+                      ? Array.from(new Set(activeEmployeeRows.map(row => row.personnelId).filter(Boolean)))
+                      : [user.id]} /> : null}
 
                     {isCurrentMonth ? <PersonnelQueryPanel
                       personnelIds={Array.from(new Set(activeEmployeeRows.map((row) => row.personnelId).filter(Boolean)))}

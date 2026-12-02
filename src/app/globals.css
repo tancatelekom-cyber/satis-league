@@ -16905,7 +16905,7 @@ textarea::placeholder {
   }
 
   .goal-page .goal-filter-card {
-    grid-column: 2;
+    grid-column: 1 / -1;
     align-self: stretch;
     margin: 0;
     padding: 9px 10px;
@@ -16914,9 +16914,30 @@ textarea::placeholder {
 
   .goal-page .goal-filter-card-with-select {
     display: grid;
-    grid-template-columns: minmax(190px, 0.8fr) minmax(300px, 1.2fr);
-    align-items: end;
+    grid-template-columns: minmax(220px, 0.85fr) minmax(0, 1.3fr) minmax(280px, 1fr);
+    align-items: center;
     gap: 9px;
+  }
+
+  .goal-page .goal-filter-card-with-select > .league-filter-grid {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .goal-page .goal-filter-card-with-select > .goal-mode-row {
+    grid-column: 2;
+    grid-row: 1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    min-width: 0;
+  }
+
+  .goal-page .goal-filter-card-with-select > .goal-success-dashboard-link {
+    grid-column: 3;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
   }
 
   .goal-page .goal-filter-card .league-filter-grid {

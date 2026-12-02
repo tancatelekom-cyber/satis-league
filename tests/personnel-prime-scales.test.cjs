@@ -43,3 +43,14 @@ test('daily needs use the next configured reward tier and recognize the final ti
  assert.equal(need({...metric('AKSESUAR KARLILIK',20000,30000),target:25000,projectedPercent:120},10,scales).dailyRequired,1500);
  assert.equal(need({...metric('REKONTRATLAMA',30,55),target:40,projectedPercent:137.5},10,scales).dailyRequired,3);
 });
+
+test('current focus device label earns per-unit reward without double counting legacy label',()=>{
+ const current=metric('ODAK CİHAZLAR ( TECNO+XIAOMI)',8,10);
+ const result=calculate([current,metric('TECNO- XİAOMİ',20)],scales);
+ assert.equal(result.focus.currentBase,8);
+ assert.equal(result.focus.currentReward,2000);
+ assert.equal(result.focus.projectedReward,2500);
+ assert.equal(calculate([metric(current.title,4,5)],scales).focus.currentReward,0);
+ assert.equal(calculate([metric(current.title,4,5)],scales).focus.projectedReward,1250);
+ assert.equal(calculate([metric('TECNO- XİAOMİ',5)],scales).focus.currentReward,1250);
+});

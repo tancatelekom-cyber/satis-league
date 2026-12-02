@@ -27,7 +27,9 @@ export function calculatePersonnelExtraPrime(categories: Category[], scales?: Pe
   // Prefer the standalone SOL total; do not also count its activation summary.
   const sol = find("SOL") ?? find("AKTIVASYON")?.children.find(child => key(child.title) === "TOPLAMSOL");
   const recontract = find("REKONTRATLAMA");
-  const focus = find("TECNO XIAOMI");
+  // Prefer the current category name; legacy periods retain their original label.
+  // Do not add both totals when a source contains both names.
+  const focus = find("ODAK CIHAZLAR TECNO XIAOMI") ?? find("TECNO XIAOMI");
   const pair = (metric: Metric | undefined, tiers: PrimeTier[] = [], mode: "percent" | "unit" | "fixed") => {
     const currentBase = Math.max(0, metric?.actual ?? 0);
     const projectedBase = Math.max(0, metric?.projectedActual ?? currentBase);

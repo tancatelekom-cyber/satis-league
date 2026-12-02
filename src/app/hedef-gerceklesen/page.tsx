@@ -1,3 +1,5 @@
+import { fetchTerminalDetails, terminalKind, type TerminalDetails } from "@/lib/terminal-sales-details";
+import { TerminalModelTable } from "@/components/evaluation/terminal-model-table";
 import { personnelDailyNeed, calculatePersonnelExtraPrime, type PersonnelPrimeScales } from "@/lib/personnel-prime";
 import { aggregateGoalPersonnelYear, aggregateGoalStoreYear, goalPeriodMatches, goalPeriodLabel, resolveGoalReportPeriod } from "@/lib/goal-periods";
 import { Fragment, type CSSProperties } from "react";
@@ -2534,6 +2536,7 @@ function GoalCategoryCards({
 
 function EmployeeGoalCategoryTable({
   categories,
+  terminalDetails,
   remainingDays = 0,
   productionRewardRows = [],
   productPointRows = [],
@@ -2543,6 +2546,7 @@ function EmployeeGoalCategoryTable({
   companyCategoryFilter = false
 }: {
   categories: GoalCategorySummary[];
+  terminalDetails?: TerminalDetails | null;
   remainingDays?: number;
   productionRewardRows?: GoalProductionRewardRow[];
   productPointRows?: GoalProductPointRow[];
@@ -2754,9 +2758,17 @@ function EmployeeGoalCategoryTable({
 
                 {category.children.length ? (
                   <div className="goal-employee-table-children">
-                    {category.children.map((child) => (
-                      <div key={`${category.title}-${child.title}`}>{renderMetricRow(child, { child: true })}</div>
-                    ))}
+                    {category.children.map((child) => {
+                      const kind = normalizeCategoryKey(category.title) === "TERMINAL" ? terminalKind(child.title) : null;
+                      return terminalDetails && kind ? (
+                        <details key={`${category.title}-${child.title}`} className="goal-company-store-detail">
+                          <summary className="goal-employee-table-summary" aria-label={`${child.title} cihaz modelleri ve satış adetleri`}>
+                            {renderMetricRow(child, { child: true, expandable: true })}
+                          </summary>
+                          <TerminalModelTable details={terminalDetails} kind={kind} />
+                        </details>
+                      ) : <div key={`${category.title}-${child.title}`}>{renderMetricRow(child, { child: true })}</div>;
+                    })}
                   </div>
                 ) : null}
 
@@ -4263,6 +4275,13 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
   const activeStoreRows = activeStoreName ? filteredStoreRows.filter((row) => row.storeCode === activeStoreName) : [];
   const activeStoreSeparateInfoRows =
     activeStoreName ? separateInfoStoreRows.filter((row) => row.storeCode === activeStoreName) : [];
+  const terminalDetails = isCurrentMonth && effectiveView !== "company"
+    ? await fetchTerminalDetails(period, currentPeriod, effectiveView === "store"
+      ? { storeCode: activeStoreName }
+      : { personnelIds: canViewAll
+          ? Array.from(new Set(activeEmployeeRows.map(row => row.personnelId).filter(Boolean)))
+          : [user.id] })
+    : null;
   const activeEmployeeStoreCode = resolveStoreCodeFromEmployeeRows(activeEmployeeRows, storeNames, currentUserStoreName);
   const employeeScopedStoreCode = activeEmployeeStoreCode || currentUserStoreName;
   const employeeCategorySummaries = buildCategorySummaries(activeEmployeeCoreRows, dayStats.workedDays, dayStats.totalDays);
@@ -5102,6 +5121,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                 ) : effectiveView === "store" ? (
                   storeCategorySummaries.length || storeSeparateInfoRows.length ? (
                     <EmployeeGoalCategoryTable
+                      terminalDetails={terminalDetails}
                       categories={storeCategorySummaries}
                       remainingDays={dayStats.remainingDays}
                       informationRows={storeSeparateInfoRows}
@@ -5113,6 +5133,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                 ) : employeeCategorySummaries.length ? (
                   <>
                     <EmployeeGoalCategoryTable
+                      terminalDetails={terminalDetails}
                       categories={employeeCategorySummaries}
                       remainingDays={dayStats.remainingDays}
                       productionRewardRows={productionRewardRows}

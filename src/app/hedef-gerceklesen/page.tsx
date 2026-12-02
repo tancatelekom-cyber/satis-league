@@ -5150,15 +5150,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                       workedDays={dayStats.workedDays}
                     /> : null}
 
-                    {isCurrentMonth && employeeDailyNeedSummaryRows.length ? (
-                      <div className="goal-company-trend-panel goal-employee-daily-needs-panel">
-                        <div className="goal-live-prime-head">
-                          <h3>Günlük İhtiyaç</h3>
-                          <span>Hedefli kalemler icin bugunden ay sonuna gereken gunluk minimum tempo</span>
-                        </div>
-                        <EmployeeDailyNeedsTable rows={employeeDailyNeedSummaryRows} />
-                      </div>
-                    ) : null}
+
                   </>
                 ) : (
                   <p className="subtle">Bu filtreye uygun calisan verisi bulunamadi.</p>
@@ -5320,110 +5312,6 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                       </div>
                     ) : null}
 
-
-                  </div>
-                ) : null}
-
-                {visibleTrendStoreCodes.length && companyTrendSummaryRows.length && effectiveView === "employee" ? (
-                  <div className="goal-company-trend-panel">
-                    <div className="goal-live-prime-head">
-                      <h3>Sube Ay Sonu Gidisat Ozeti</h3>
-                    </div>
-
-                    <div className="goal-company-trend-table-wrap">
-                      <table className="goal-company-trend-table">
-                        <thead>
-                          <tr>
-                            <th>Kategori</th>
-                            {visibleTrendStoreCodes.map((storeCode) => (
-                              <th
-                                key={`trend-head-${storeCode}`}
-                                className={storeCode === highlightedTrendStoreCode ? "goal-company-trend-selected" : ""}
-                              >
-                                {storeCode}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {companyTrendSummaryRows.map((row) => (
-                            <tr key={`trend-row-${row.title}`}>
-                              <th>{row.title}</th>
-                              {visibleTrendStoreCodes.map((storeCode) => {
-                                const store = row.stores.find((item) => item.storeCode === storeCode);
-                                const comparisonState =
-                                  storeCode === highlightedTrendStoreCode && row.title !== "Giris Sayilari"
-                                    ? getTrendComparisonState(store?.projectedPercent, row.companyProjectedPercent)
-                                    : null;
-                                const cellClasses = [
-                                  storeCode === highlightedTrendStoreCode ? "goal-company-trend-selected" : "",
-                                  store?.projectedPercent !== null &&
-                                  store?.projectedPercent !== undefined &&
-                                  store.projectedPercent >= 100
-                                    ? "goal-company-trend-good"
-                                    : ""
-                                ]
-                                  .filter(Boolean)
-                                  .join(" ");
-
-                                return (
-                                  <td key={`trend-${row.title}-${storeCode}`} className={cellClasses}>
-                                    <span className="goal-company-trend-value">
-                                      <span>{formatPercent(store?.projectedPercent)}</span>
-                                      {comparisonState ? (
-                                        <span
-                                          className={`goal-company-trend-indicator goal-company-trend-indicator-${comparisonState}`}
-                                          aria-hidden="true"
-                                        />
-                                      ) : null}
-                                    </span>
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          ))}
-
-                          {companyCurrentSummaryRows.map((row) => (
-                            <tr key={`current-row-${row.title}`}>
-                              <th>{row.title}</th>
-                              {visibleTrendStoreCodes.map((storeCode) => {
-                                const store = row.stores.find((item) => item.storeCode === storeCode);
-                                const isGood =
-                                  row.title === "Memnuniyet"
-                                    ? (store?.actual ?? 0) >= 4.4
-                                    : row.title === "Pin Orani"
-                                      ? (store?.actual ?? 0) >= 70
-                                      : true;
-                                const comparisonState =
-                                  storeCode === highlightedTrendStoreCode && row.title !== "Giris Sayilari"
-                                    ? getTrendComparisonState(store?.actual, row.companyActual)
-                                    : null;
-                                const cellClasses = [
-                                  storeCode === highlightedTrendStoreCode ? "goal-company-trend-selected" : "",
-                                  isGood ? "goal-company-trend-good" : "goal-company-trend-bad"
-                                ]
-                                  .filter(Boolean)
-                                  .join(" ");
-
-                                return (
-                                  <td key={`current-${row.title}-${storeCode}`} className={cellClasses}>
-                                    <span className="goal-company-trend-value">
-                                      <span>{row.valueType === "percent" ? formatPercent(store?.actual) : formatNumber(store?.actual)}</span>
-                                      {comparisonState ? (
-                                        <span
-                                          className={`goal-company-trend-indicator goal-company-trend-indicator-${comparisonState}`}
-                                          aria-hidden="true"
-                                        />
-                                      ) : null}
-                                    </span>
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
 
                   </div>
                 ) : null}

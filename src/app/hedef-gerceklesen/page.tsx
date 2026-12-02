@@ -4276,8 +4276,10 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
   const activeStoreRows = activeStoreName ? filteredStoreRows.filter((row) => row.storeCode === activeStoreName) : [];
   const activeStoreSeparateInfoRows =
     activeStoreName ? separateInfoStoreRows.filter((row) => row.storeCode === activeStoreName) : [];
-  const terminalDetails = isCurrentMonth && effectiveView !== "company"
-    ? await fetchTerminalDetails(period, currentPeriod, effectiveView === "store"
+  const terminalDetails = isCurrentMonth
+    ? await fetchTerminalDetails(period, currentPeriod, effectiveView === "company"
+      ? { company: true }
+      : effectiveView === "store"
       ? { storeCode: activeStoreName }
       : { personnelIds: canViewAll
           ? Array.from(new Set(activeEmployeeRows.map(row => row.personnelId).filter(Boolean)))
@@ -5105,6 +5107,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                   companyCategorySummaries.length ? (
                     <>
                       <EmployeeGoalCategoryTable
+                        terminalDetails={terminalDetails}
                         categories={companyCategorySummaries}
                         remainingDays={dayStats.remainingDays}
                         emphasizeOpenGroups

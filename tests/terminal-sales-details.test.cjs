@@ -30,3 +30,12 @@ test('source failure returns a detail error without fabricating sales',async()=>
  const service=load(async()=>({ok:false}));const result=await service.fetchTerminalDetails('2026-12','2026-12',{storeCode:'61 ŞUBE'});
  assert.ok(result.error);assert.equal(result.models.SP.length,0);
 });
+
+test('company details aggregate models across all branches without changing other scopes',()=>{
+ const result=load().aggregateTerminalDetails(csv,{company:true});
+ assert.equal(result.models.SP.reduce((sum,row)=>sum+row.count,0),4);
+ assert.equal(result.models.TABLET[0].count,1);
+ assert.equal(result.models.IOT[0].count,1);
+ assert.equal(result.models.SP.find(row=>row.model==='Private Phone').count,1);
+ assert.equal(load().aggregateTerminalDetails(csv,{personnelIds:['id-a']}).models.SP.some(row=>row.model==='Private Phone'),false);
+});

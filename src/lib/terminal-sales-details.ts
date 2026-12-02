@@ -1,7 +1,7 @@
 export type TerminalKind = "SP" | "TABLET" | "IOT";
 export type TerminalModel = { model: string; count: number; focus: boolean; star: boolean };
 export type TerminalDetails = { models: Record<TerminalKind, TerminalModel[]>; error?: string };
-type Scope = { personnelIds: string[] } | { storeCode: string };
+type Scope = { personnelIds: string[] } | { storeCode: string } | { company: true };
 const normalize = (value: string) => value.trim().toLocaleUpperCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
 const branchKey = (value: string) => {
   const text = normalize(value);
@@ -36,7 +36,7 @@ export function aggregateTerminalDetails(csv: string, scope: Scope): TerminalDet
   const ids = 'personnelIds' in scope ? new Set(scope.personnelIds.map(id => id.trim().toLowerCase()).filter(Boolean)) : null;
   const flag = (value: string) => ["1", "EVET", "TRUE", "E"].includes(normalize(value));
   for (const row of parseCsv(csv).slice(1)) {
-    if (ids ? !ids.has((row[47] ?? '').trim().toLowerCase()) : !('storeCode' in scope) || !scope.storeCode.trim() || branchKey(row[0] ?? '') !== branchKey(scope.storeCode)) continue;
+    if (!('company' in scope) && (ids ? !ids.has((row[47] ?? '').trim().toLowerCase()) : !('storeCode' in scope) || !scope.storeCode.trim() || branchKey(row[0] ?? '') !== branchKey(scope.storeCode))) continue;
     const category = normalize(row[2] ?? '');
     const kind: TerminalKind | null = category === 'SMARTPHONE' ? 'SP' : category === 'TABLET' ? 'TABLET' : category === 'AKSESUAR' ? 'IOT' : null;
     if (!kind) continue;

@@ -141,6 +141,7 @@ export default async function DevicePriceListPage({ searchParams }: DevicePriceL
           Nakit Depo
         </a>
         <a className="goal-mode-button" href="/cihaz-fiyat-listesi/zincir-market">Zincir Market Karşılaştırması</a>
+        <a className="goal-mode-button" href="/cihaz-fiyat-listesi/karsilastir">2 Ürün Karşılaştır</a>
       </div>
 
       {!isTemlikliMode ? (

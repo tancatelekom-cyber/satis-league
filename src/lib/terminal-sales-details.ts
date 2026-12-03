@@ -1,7 +1,7 @@
 export type TerminalKind = "SP" | "TABLET" | "IOT";
 export type TerminalModel = { model: string; count: number; focus: boolean; star: boolean };
-export type TerminalDetails = { models: Record<TerminalKind, TerminalModel[]>; error?: string };
-type Scope = { personnelIds: string[] } | { storeCode: string } | { company: true };
+export type TerminalDetails = { models: Record<TerminalKind, TerminalModel[]>; error?: string; stores?: Record<string, TerminalDetails> };
+type Scope = { personnelIds: string[] } | { storeCode: string } | { company: true; storeCodes?: string[] };
 const normalize = (value: string) => value.trim().toLocaleUpperCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
 const branchKey = (value: string) => {
   const text = normalize(value);
@@ -55,7 +55,12 @@ export async function fetchTerminalDetails(period: string, currentPeriod: string
   try {
     const response = await fetch('https://docs.google.com/spreadsheets/d/1Ppf_vGtlD6RInm0fxy3lDaV5Sy3LWggkH6Gw1wgciuA/gviz/tq?tqx=out:csv&gid=1435936477', { cache: 'no-store' });
     if (!response.ok) throw new Error('Unavailable');
-    return aggregateTerminalDetails(await response.text(), scope);
+    const csv = await response.text();
+    const result = aggregateTerminalDetails(csv, scope);
+    if ('company' in scope) {
+      result.stores = Object.fromEntries([...new Set(scope.storeCodes ?? [])].map(storeCode => [storeCode, aggregateTerminalDetails(csv, { storeCode })]));
+    }
+    return result;
   } catch {
     return { models: { SP: [], TABLET: [], IOT: [] }, error: 'Cihaz model detayları şu anda alınamıyor. Lütfen daha sonra yenileyin.' };
   }

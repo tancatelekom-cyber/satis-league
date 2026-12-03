@@ -2788,11 +2788,20 @@ function EmployeeGoalCategoryTable({
                               {renderMetricRow(store, { child: true, expandable: true })}
                             </summary>
                             <div className="goal-company-store-subcategory-list">
-                              {store.children.map((child) => (
-                                <div key={`${category.title}-${store.title}-${child.title}`}>
+                              {store.children.map((child) => {
+                                const kind = normalizeCategoryKey(category.title) === "TERMINAL" ? terminalKind(child.title) : null;
+                                const storeDetails = terminalDetails?.stores?.[store.title] ?? (terminalDetails?.error ? terminalDetails : null);
+                                return kind && storeDetails ? (
+                                  <details key={`${category.title}-${store.title}-${child.title}`} className="goal-company-store-detail">
+                                    <summary className="goal-employee-table-summary" aria-label={`${store.title} ${child.title} cihaz modelleri ve satış adetleri`}>
+                                      {renderMetricRow(child, { child: true, grandchild: true, expandable: true })}
+                                    </summary>
+                                    <TerminalModelTable details={storeDetails} kind={kind} />
+                                  </details>
+                                ) : <div key={`${category.title}-${store.title}-${child.title}`}>
                                   {renderMetricRow(child, { child: true, grandchild: true })}
-                                </div>
-                              ))}
+                                </div>;
+                              })}
                             </div>
                           </details>
                         ) : (
@@ -4278,7 +4287,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
     activeStoreName ? separateInfoStoreRows.filter((row) => row.storeCode === activeStoreName) : [];
   const terminalDetails = isCurrentMonth
     ? await fetchTerminalDetails(period, currentPeriod, effectiveView === "company"
-      ? { company: true }
+      ? { company: true, storeCodes: Array.from(new Set(filteredStoreRows.map(row => row.storeCode))) }
       : effectiveView === "store"
       ? { storeCode: activeStoreName }
       : { personnelIds: canViewAll

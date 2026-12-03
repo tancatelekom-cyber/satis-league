@@ -39,3 +39,15 @@ test('company details aggregate models across all branches without changing othe
  assert.equal(result.models.SP.find(row=>row.model==='Private Phone').count,1);
  assert.equal(load().aggregateTerminalDetails(csv,{personnelIds:['id-a']}).models.SP.some(row=>row.model==='Private Phone'),false);
 });
+
+test('company branch details use a single fetch and keep branches isolated',async()=>{
+ let calls=0;const service=load(async()=>{calls++;return {ok:true,text:async()=>csv};});
+ const result=await service.fetchTerminalDetails('2026-12','2026-12',{company:true,storeCodes:['61 ŞUBE','62 ŞUBE','63 ŞUBE']});
+ assert.equal(calls,1);
+ assert.equal(result.stores['61 ŞUBE'].models.SP.length,1);
+ assert.equal(result.stores['61 ŞUBE'].models.SP[0].count,2);
+ assert.equal(result.stores['62 ŞUBE'].models.SP.length,2);
+ assert.equal(result.stores['62 ŞUBE'].models.IOT.length,0);
+ assert.equal(result.stores['63 ŞUBE'].models.SP.length,0);
+ assert.equal(result.models.SP.reduce((sum,row)=>sum+row.count,0),4);
+});

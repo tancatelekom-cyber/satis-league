@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { fetchDevicePriceRows } from "@/lib/device-price-list";
 import { groupDevicePrices } from "@/lib/device-price-search";
-import { fetchTurkcellSpecs, type ComparisonProduct } from "@/lib/device-comparison";
+import { fetchComparisonSpecs, isComparisonProductAllowed, type ComparisonProduct } from "@/lib/device-comparison";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export async function POST(request: Request) {
@@ -17,10 +17,10 @@ export async function POST(request: Request) {
     const products: ComparisonProduct[] = [];
     for (const key of body.keys) {
       const group = groups.find(item=>item.key===key);
-      if (!group) return Response.json({error:"Seçilen ürün güncel listede bulunamadı. Sayfayı yenileyin."},{status:404});
+      if (!group || !isComparisonProductAllowed(group.product.productName)) return Response.json({error:"Seçilen ürün güncel listede bulunamadı. Sayfayı yenileyin."},{status:404});
       products.push({key:group.key,name:group.product.productName,brand:group.product.brand,category:group.product.category,pk:group.price,installments:group.installments.map(row=>({months:row.installmentCount,monthly:row.monthlyInstallment,total:row.totalPayable}))});
     }
-    const specs = await Promise.all(products.map(fetchTurkcellSpecs));
+    const specs = await fetchComparisonSpecs(products);
     return Response.json({products,specs,checkedAt:new Date().toISOString()},{headers:{"Cache-Control":"private, no-store"}});
   } catch { return Response.json({error:"Güncel fiyat listesi okunamadı. Lütfen tekrar deneyin."},{status:502}); }
 }

@@ -33,7 +33,7 @@ export function DeviceComparison({products}:{products:ComparisonProduct[]}) {
   })}</div>
   <button className={styles.button} disabled={busy||!keys[0]||!keys[1]||keys[0]===keys[1]} onClick={compare}>{busy?"Fiyat ve özellikler alınıyor…":result?"Yenile / Karşılaştır":"Karşılaştır"}</button>
   {error?<p className={styles.error} role="alert">{error}</p>:null}
-  <div aria-live="polite">{busy?<p>Seçilen modeller Turkcell ürünleriyle eşleştiriliyor.</p>:null}</div>
+  <div aria-live="polite">{busy?<p>Seçilen modellerin özellikleri aynı kaynaktan doğrulanıyor.</p>:null}</div>
   {result?<>
     <p className={styles.difference}>{difference===null?"Fiyat farkı için iki ürünün de PK fiyatı bulunmalı.":difference===0?"İki ürünün PK fiyatı aynı.":`${difference<0?result.products[0].name:result.products[1].name}, ${money(Math.abs(difference))} daha uygun.`}</p>
     <p className={styles.meta}>Son kontrol: {new Date(result.checkedAt).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}</p>
@@ -44,11 +44,11 @@ export function DeviceComparison({products}:{products:ComparisonProduct[]}) {
         <tr><th>Marka</th>{result.products.map(p=><td key={p.key}>{p.brand}</td>)}</tr>
         <tr><th>Kategori</th>{result.products.map(p=><td key={p.key}>{p.category}</td>)}</tr>
         <tr><th>Taksit seçenekleri</th>{result.products.map(p=><td key={p.key}>{p.installments.length?<ul className={styles.plans}>{p.installments.map((plan,i)=><li key={i}>{plan.months} ay × {money(plan.monthly)}<br/><small>Toplam {money(plan.total)}</small></li>)}</ul>:"Taksit bilgisi bulunamadı"}</td>)}</tr>
-        <tr><th>Teknik özellikler</th>{result.specs.map((spec,i)=><td key={i}>{spec.status==="ok"?<a href={spec.sourceUrl!} target="_blank" rel="noopener noreferrer">Turkcell’de ürünü incele ↗</a>:spec.message}</td>)}</tr>
+        <tr><th>Teknik özellikler</th>{result.specs.map((spec,i)=><td key={i}>{spec.status==="ok"?<a href={spec.sourceUrl!} target="_blank" rel="noopener noreferrer">{spec.source ?? "Turkcell"} ürününü incele ↗</a>:spec.message}</td>)}</tr>
         {[...names].map(([key,label])=><tr key={key} className={getFeature(0,key)!==getFeature(1,key)?styles.different:undefined}><th>{label}</th><td>{getFeature(0,key)}</td><td>{getFeature(1,key)}</td></tr>)}
       </tbody>
     </table></div>
-    <p className={styles.meta}>Fiyatlar kendi PK listenizden, teknik özellikler Turkcell’den alınır. Açık sarı satırlar farklı özellikleri gösterir.</p>
+    <p className={styles.meta}>Fiyatlar kendi PK listenizden, teknik özellikler iki ürün için de aynı kaynaktan (Turkcell veya Akakçe) alınır. Açık sarı satırlar farklı özellikleri gösterir.</p>
   </>:null}
  </section>;
 }

@@ -27,11 +27,33 @@ test('API requires approval, two distinct current products, and excludes dealer 
  let logged=true,approved=true;
  const client={auth:{getUser:async()=>({data:{user:logged?{id:'u'}:null}})},from:()=>({select:()=>({eq:()=>({single:async()=>({data:{approval:approved?'approved':'pending'}})})})})};
  const rows=['A','B'].map((name,i)=>({id:name,category:'AKILLI TELEFON',brand:'APPLE',productName:name,contractCashPrice:10000+i*1000,monthlyInstallment:0,installmentCount:0,dealerBonus:500,totalPayable:10000+i*1000}));
- const route=load('src/app/api/device-comparison/route.ts',{'@/lib/supabase/server':{createClient:async()=>client},'@/lib/device-price-list':{fetchDevicePriceRows:async()=>rows},'@/lib/device-price-search':searchLib,'@/lib/device-comparison':{fetchTurkcellSpecs:async()=>({status:'unmatched',features:[]})}});
+ const route=load('src/app/api/device-comparison/route.ts',{'@/lib/supabase/server':{createClient:async()=>client},'@/lib/device-price-list':{fetchDevicePriceRows:async()=>rows},'@/lib/device-price-search':searchLib,'@/lib/device-comparison':{isComparisonProductAllowed:()=>true,fetchComparisonSpecs:async()=>[{status:'unmatched',features:[]},{status:'unmatched',features:[]}]}});
  const keys=searchLib.groupDevicePrices(rows).map(g=>g.key);const req=value=>({json:async()=>value});
  logged=false;assert.equal((await route.POST(req({keys}))).status,401);
  logged=true;approved=false;assert.equal((await route.POST(req({keys}))).status,403);
  approved=true;assert.equal((await route.POST(req({keys:[keys[0],keys[0]]}))).status,400);
  assert.equal((await route.POST(req({keys:['not-current',keys[1]]}))).status,404);
  const response=await route.POST(req({keys}));assert.equal(response.status,200);const data=await response.json();assert.equal(data.products[0].pk,10000);assert.equal(JSON.stringify(data).includes('dealerBonus'),false);
+});
+
+test('excluded campaigns never enter comparison and Akakce reads only specification tables',()=>{
+ const service=load('src/lib/device-comparison.ts',{'./market-comparison':market});
+ for(const suffix of ['EGYG','segmented','BÖLGESEL']) assert.equal(service.isComparisonProductAllowed('IPHONE 15 '+suffix),false);
+ assert.equal(service.isComparisonProductAllowed(product.name),true);
+ const result=service.parseAkakceSpecs('<h1>iPhone 15 128 GB</h1><table class="graph_table"><tr><td>Fiyat</td><td>100</td></tr></table><table class="ppt"><tr><td>RAM</td><td>: &nbsp;6 GB</td></tr></table><table class="ppt"><tr><td>Ekran</td><td>: OLED</td></tr></table>');
+ assert.equal(result.features.length,2);assert.equal(result.features[0].value,'6 GB');
+});
+test('fallback replaces both sources and never mixes successful partial results',async()=>{
+ const second={...product,key:'b',name:'IPHONE 16 128GB'};
+ let failSecond=false;
+ const service=load('src/lib/device-comparison.ts',{'./market-comparison':market},{fetch:async url=>{
+  if(url.includes('turkcell.com.tr')) return {ok:true,text:async()=>url.includes('qx=')?search:page};
+  const isSecond=url.includes('16');
+  return {ok:true,text:async()=>url.includes('/arama/')?`<a href="/cep-telefonu/en-ucuz-iphone-${isSecond?'16':'15'}-fiyati,123.html"><h3>iPhone ${isSecond?'16':'15'} 128 GB</h3></a>`:
+    (isSecond&&failSecond?'':`<h1>iPhone ${isSecond?'16':'15'} 128 GB</h1><table class="ppt"><tr><td>RAM</td><td>: 8 GB</td></tr></table>`)};
+ }});
+ let result=await service.fetchComparisonSpecs([product,second]);
+ assert.equal(result.every(r=>r.source==='Akakçe'&&r.status==='ok'),true);
+ failSecond=true;result=await service.fetchComparisonSpecs([product,second]);
+ assert.equal(result.every(r=>r.features.length===0&&r.sourceUrl===null),true);
 });

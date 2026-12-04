@@ -12,6 +12,7 @@ test('feature parser reads only structured fields and decodes text safely',()=>{
  assert.equal(service.matchesComparisonProduct(product,'iPhone 15 256 GB'),false);
  assert.equal(service.matchesComparisonProduct(product,'Yenilenmiş iPhone 15 128 GB'),false);
  assert.equal(service.matchesComparisonProduct(product,'iPhone 15 128 GB'),true);
+ assert.equal(service.matchesComparisonProduct({...product,name:'REDMI NOTE 14 256GB',brand:'XIAOMI'},'Xiaomi Redmi Note 14 5G 256 GB'),false);
 });
 test('search uses model name but verifies capacity on product page',async()=>{
  const calls=[];const service=load('src/lib/device-comparison.ts',{'./market-comparison':market},{fetch:async url=>{calls.push(url);return {ok:true,text:async()=>calls.length===1?search:page};}});
@@ -50,10 +51,26 @@ test('fallback replaces both sources and never mixes successful partial results'
   if(url.includes('turkcell.com.tr')) return {ok:true,text:async()=>url.includes('qx=')?search:page};
   const isSecond=url.includes('16');
   return {ok:true,text:async()=>url.includes('/arama/')?`<a href="/cep-telefonu/en-ucuz-iphone-${isSecond?'16':'15'}-fiyati,123.html"><h3>iPhone ${isSecond?'16':'15'} 128 GB</h3></a>`:
-    (isSecond&&failSecond?'':`<h1>iPhone ${isSecond?'16':'15'} 128 GB</h1><table class="ppt"><tr><td>RAM</td><td>: 8 GB</td></tr></table>`)};
+    (isSecond&&failSecond?'':`<h1>iPhone ${isSecond?'16':'15'} 128 GB</h1><table class="ppt"><tr><td>RAM</td><td>: 8</td></tr><tr><td>Ekran</td><td>: 8</td></tr><tr><td>Kamera</td><td>: 8</td></tr><tr><td>Batarya</td><td>: 8</td></tr><tr><td>Depolama</td><td>: 8</td></tr></table>`)};
  }});
  let result=await service.fetchComparisonSpecs([product,second]);
  assert.equal(result.every(r=>r.source==='Akakçe'&&r.status==='ok'),true);
  failSecond=true;result=await service.fetchComparisonSpecs([product,second]);
  assert.equal(result.every(r=>r.features.length===0&&r.sourceUrl===null),true);
+});
+
+test('selects richer common source instead of stopping at one Turkcell field',()=>{
+ const service=load('src/lib/device-comparison.ts',{'./market-comparison':market});
+ const specs=(source,n)=>({status:'ok',source,sourceUrl:source,features:Array.from({length:n},(_,i)=>({name:'Field '+i,value:String(i)}))});
+ const result=service.selectComparisonSpecs([product,product],[[specs('Turkcell',30),specs('Turkcell',1)],[specs('Akakçe',25),specs('Akakçe',20)]]);
+ assert.equal(result.every(s=>s.source==='Akakçe'),true);
+ assert.equal(service.selectComparisonSpecs([product,product],[[specs('Turkcell',1),specs('Turkcell',1)]]).every(s=>s.status==='unmatched'),true);
+ const normalized=service.normalizeSpecFeatures([{name:'Dahili Hafıza',value:'128 GB'},{name:'RAM Kapasitesi',value:'6 GB'},{name:'Hafıza',value:'128 GB'}]);
+ assert.equal(normalized.length,2);assert.equal(normalized[0].name,'RAM');assert.equal(normalized[1].name,'Depolama');
+});
+test('reads only matching product metadata and preserves explicit boolean features',()=>{
+ const service=load('src/lib/device-comparison.ts',{'./market-comparison':market});
+ const metadata=name=>({'@type':'ProductGroup',name,additionalProperty:[{name:'NFC',value:'Var'},{name:'Kablosuz şarj',value:'Yok'}]});
+ const html='<h1>iPhone 15 128 GB</h1><script type="application/ld+json">'+JSON.stringify([metadata('iPhone 16 128 GB'),metadata('iPhone 15 128 GB')])+'</script>';
+ const parsed=service.parseAkakceSpecs(html);assert.equal(parsed.features.length,2);assert.equal(parsed.features[1].value,'Yok');
 });

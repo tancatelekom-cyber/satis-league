@@ -9,7 +9,12 @@ function plain(value: string) {
     .replace(/&nbsp;/gi," ").replace(/&quot;/gi,'"').replace(/&apos;/gi,"'").replace(/&amp;/gi,"&").replace(/\s+/g," ").trim();
 }
 export function matchesComparisonProduct(product: Pick<ComparisonProduct, "name" | "brand" | "category">, candidate: string) {
-  if (isSmartphoneCategory(product.category)) return matchesPhone(product.name, product.brand, candidate);
+  if (isSmartphoneCategory(product.category)) {
+    const requestedNetwork = normalizePhone(product.name).match(/\b[45]g\b/)?.[0];
+    const candidateNetwork = normalizePhone(candidate).match(/\b[45]g\b/)?.[0];
+    if(requestedNetwork !== candidateNetwork && (requestedNetwork || candidateNetwork)) return false;
+    return matchesPhone(product.name, product.brand, candidate);
+  }
   const normalize = (text: string) => normalizePhone(text).replace(/(\d)\s+(gb|tb|mm|mah|w)\b/g,"$1$2");
   const a = normalize(`${product.brand} ${product.name}`).split(" ").filter(token => !["egyg", "apple", "galaxy"].includes(token));
   const b = normalize(candidate).split(" ");
@@ -64,6 +69,24 @@ export function parseAkakceSpecs(html: string): { title: string; features: Produ
     const name = plain(cells[0][1]), value = plain(cells[1][1]).replace(/^:\s*/, "");
     if(name && value) features.push({name, value});
   }
+  // Structured properties include boolean features that are icons in the visible table.
+  for (const script of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const visit = (node: unknown): void => {
+        if(Array.isArray(node)) { node.forEach(visit); return; }
+        if(!node || typeof node !== "object") return;
+        const item = node as Record<string, unknown>;
+        if(item["@graph"]) visit(item["@graph"]);
+        if(!["Product", "ProductGroup"].includes(String(item["@type"])) || normalizePhone(String(item.name ?? "")) !== normalizePhone(title)) return;
+        if(Array.isArray(item.additionalProperty)) for(const property of item.additionalProperty) {
+          if(typeof property?.name !== "string" || !["string","number","boolean"].includes(typeof property.value)) continue;
+          const name = plain(property.name), value = plain(String(property.value));
+          if(name && value && !features.some(feature=>normalizePhone(feature.name)===normalizePhone(name))) features.push({name,value});
+        }
+      };
+      visit(JSON.parse(script[1]));
+    } catch { /* Invalid metadata must not replace verified table values. */ }
+  }
   return {title, features};
 }
 async function readAkakce(url: string) {
@@ -90,10 +113,44 @@ export async function fetchAkakceSpecs(product: ComparisonProduct): Promise<Prod
     return {...empty,status:"unmatched",message:"Bu model için doğrulanmış teknik özellik bulunamadı."};
   } catch { return {...empty,status:"error",message:"Akakçe özellikleri şu anda alınamıyor."}; }
 }
+const featureGroups: {name:string; aliases:string[]}[] = [
+ {name:"Ekran boyutu",aliases:["ekran boyutu","ekran buyuklugu"]},
+ {name:"Ekran teknolojisi",aliases:["ekran teknolojisi","ekran tipi"]},
+ {name:"Ekran çözünürlüğü",aliases:["ekran cozunurlugu"]},
+ {name:"Ekran yenileme hızı",aliases:["ekran yenileme hizi","yenileme hizi"]},
+ {name:"İşlemci",aliases:["islemci","islemci modeli","yonga seti","chipset"]},
+ {name:"İşlemci hızı",aliases:["islemci hizi"]},
+ {name:"RAM",aliases:["ram","ram kapasitesi","ram bellek"]},
+ {name:"Depolama",aliases:["dahili hafiza","dahili depolama","dahili depolama alani","hafiza","depolama"]},
+ {name:"Arka kamera",aliases:["arka kamera","arka kamera cozunurlugu","kamera cozunurlugu"]},
+ {name:"Ön kamera",aliases:["on kamera","on kamera cozunurlugu"]},
+ {name:"Batarya kapasitesi",aliases:["batarya kapasitesi","pil kapasitesi"]},
+ {name:"İşletim sistemi",aliases:["isletim sistemi"]},
+ {name:"Mobil bağlantı",aliases:["mobil erisim teknolojisi","sebeke"]},
+];
+export function normalizeSpecFeatures(features: ProductSpecs["features"]): ProductSpecs["features"] {
+ const map = new Map<string, {name:string;value:string}>();
+ for(const feature of features) {
+   const group = featureGroups.find(group=>group.aliases.includes(normalizePhone(feature.name)));
+   const name = group?.name ?? feature.name;
+   const key = normalizePhone(name);
+   if(!map.has(key)) map.set(key,{name,value:feature.value});
+ }
+ const rank = (name:string) => {const index=featureGroups.findIndex(group=>group.name===name);return index<0?featureGroups.length:index;};
+ return [...map.values()].sort((a,b)=>rank(a.name)-rank(b.name));
+}
+export function selectComparisonSpecs(products: ComparisonProduct[], pairs: ProductSpecs[][]): ProductSpecs[] {
+ // Choose a complete source pair by its weaker product; never merge websites.
+ const complete = pairs.filter(pair=>pair.length===products.length && pair.every(spec=>spec.status==="ok" && spec.features.length>=5));
+ const score = (pair:ProductSpecs[]) => Math.min(...pair.map(spec=>normalizeSpecFeatures(spec.features).length));
+ complete.sort((a,b)=>score(b)-score(a));
+ if(complete[0]) return complete[0].map(spec=>({...spec,features:normalizeSpecFeatures(spec.features)}));
+ return products.map(product=>({title:product.name,status:"unmatched",sourceUrl:null,features:[],message:"İki ürün için aynı kaynaktan yeterli teknik özellik doğrulanamadı. Fiyat karşılaştırmasını kullanabilirsiniz."}));
+}
 export async function fetchComparisonSpecs(products: ComparisonProduct[]): Promise<ProductSpecs[]> {
-  const turkcell = await Promise.all(products.map(fetchTurkcellSpecs));
-  if(turkcell.every(spec=>spec.status === "ok")) return turkcell;
-  const akakce = await Promise.all(products.map(fetchAkakceSpecs));
-  if(akakce.every(spec=>spec.status === "ok")) return akakce;
-  return products.map(product=>({title:product.name, status:"unmatched", sourceUrl:null, features:[], message:"İki ürünün özellikleri aynı kaynaktan doğrulanamadı. Fiyat karşılaştırmasını kullanabilirsiniz."}));
+ const pairs = await Promise.all([
+   Promise.all(products.map(fetchAkakceSpecs)),
+   Promise.all(products.map(fetchTurkcellSpecs)),
+ ]);
+ return selectComparisonSpecs(products,pairs);
 }

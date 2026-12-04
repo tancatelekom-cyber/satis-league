@@ -6,6 +6,8 @@ const money=(value:number|null)=>value!==null&&value>0?value.toLocaleString("tr-
 const keyOf=(value:string)=>value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").replace(/\s+/g," ").trim();
 export function DeviceComparison({products}:{products:ComparisonProduct[]}) {
  const [keys,setKeys]=useState<[string,string]>(["",""]),[queries,setQueries]=useState<[string,string]>(["",""]),[result,setResult]=useState<DeviceComparisonResult|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [categories,setCategories]=useState<[string,string]>(["",""]),[brands,setBrands]=useState<[string,string]>(["",""]);
+ const categoryOptions=[...new Set(products.map(p=>p.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"tr"));
  const controller=useRef<AbortController|null>(null);
  useEffect(()=>()=>controller.current?.abort(),[]);
  function change(index:number,value:string){controller.current?.abort();setBusy(false);setResult(null);setError("");setKeys(old=>index===0?[value,old[1]]:[old[0],value]);}
@@ -22,9 +24,11 @@ export function DeviceComparison({products}:{products:ComparisonProduct[]}) {
  const difference=result&&result.products[0].pk!==null&&result.products[1].pk!==null?result.products[0].pk!-result.products[1].pk!:null;
  return <section className={styles.panel}>
   <div className={styles.selectors}>{([0,1] as const).map(index=>{
-   const found=products.filter(p=>keyOf(`${p.name} ${p.brand} ${p.category}`).includes(keyOf(queries[index])));
+   const categoryProducts=products.filter(p=>!categories[index]||p.category===categories[index]);
+   const brandOptions=[...new Set(categoryProducts.map(p=>p.brand).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"tr"));
+   const found=categoryProducts.filter(p=>(!brands[index]||p.brand===brands[index])&&keyOf(`${p.name} ${p.brand} ${p.category}`).includes(keyOf(queries[index])));
    const options=selected[index]&&!found.some(p=>p.key===keys[index])?[selected[index]!,...found]:found;
-   return <div className={styles.selector} key={index}><label htmlFor={`compare-search-${index}`}>{index+1}. Ürün</label><input id={`compare-search-${index}`} type="search" placeholder="Marka veya model ara" value={queries[index]} onChange={e=>setQueries(old=>index===0?[e.target.value,old[1]]:[old[0],e.target.value])}/><select aria-label={`${index+1}. karşılaştırılacak ürün`} value={keys[index]} onChange={e=>change(index,e.target.value)}><option value="">Ürün seçin</option>{options.map(p=><option key={p.key} value={p.key} disabled={keys[1-index]===p.key}>{p.name} · {p.brand}</option>)}</select>{selected[index]?<span>{selected[index]!.category} · PK: {money(selected[index]!.pk)}</span>:null}</div>;
+   return <div className={styles.selector} key={index}><label htmlFor={`compare-search-${index}`}>{index+1}. Ürün</label><label htmlFor={`compare-category-${index}`}>Kategori</label><select id={`compare-category-${index}`} value={categories[index]} onChange={e=>{const value=e.target.value;setCategories(old=>index===0?[value,old[1]]:[old[0],value]);setBrands(old=>index===0?["",old[1]]:[old[0],""]);change(index,"");}}><option value="">Tüm kategoriler</option>{categoryOptions.map(category=><option key={category} value={category}>{category}</option>)}</select><label htmlFor={`compare-brand-${index}`}>Marka</label><select id={`compare-brand-${index}`} value={brands[index]} onChange={e=>{const value=e.target.value;setBrands(old=>index===0?[value,old[1]]:[old[0],value]);change(index,"");}}><option value="">Tüm markalar</option>{brandOptions.map(brand=><option key={brand} value={brand}>{brand}</option>)}</select><input id={`compare-search-${index}`} type="search" placeholder="Marka veya model ara" value={queries[index]} onChange={e=>setQueries(old=>index===0?[e.target.value,old[1]]:[old[0],e.target.value])}/><select aria-label={`${index+1}. karşılaştırılacak ürün`} value={keys[index]} onChange={e=>change(index,e.target.value)}><option value="">Ürün seçin</option>{options.map(p=><option key={p.key} value={p.key} disabled={keys[1-index]===p.key}>{p.name} · {p.brand}</option>)}</select>{selected[index]?<span>{selected[index]!.category} · PK: {money(selected[index]!.pk)}</span>:null}</div>;
   })}</div>
   <button className={styles.button} disabled={busy||!keys[0]||!keys[1]||keys[0]===keys[1]} onClick={compare}>{busy?"Fiyat ve özellikler alınıyor…":result?"Yenile / Karşılaştır":"Karşılaştır"}</button>
   {error?<p className={styles.error} role="alert">{error}</p>:null}

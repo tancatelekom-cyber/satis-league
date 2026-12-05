@@ -1,5 +1,6 @@
 "use client";
 
+import { DailyAdviceGate } from "@/components/daily-advice-gate";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/browser";
@@ -40,7 +41,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return () => { cancelled = true; };
   }, [isPublicRoute, pathname, router, attempt]);
 
-  if (isPublicRoute || allowedPath === pathname) return <>{children}</>;
+  if (isPublicRoute) return <>{children}</>;
+  if (allowedPath === pathname) return <DailyAdviceGate>{children}</DailyAdviceGate>;
   const failed = failedPath === pathname;
   return (
     <main aria-busy={!failed}>

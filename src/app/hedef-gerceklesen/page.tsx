@@ -1,3 +1,5 @@
+import { fetchSurveyDetails, surveyForStore, type SurveyDetails } from "@/lib/satisfaction-details";
+import { SurveyDetailsButton, EmployeeSurveySummary } from "@/components/evaluation/survey-details";
 import { PersonnelProductSummary } from "@/components/evaluation/personnel-product-summary";
 import { fetchTerminalDetails, terminalKind, type TerminalDetails } from "@/lib/terminal-sales-details";
 import { TerminalModelTable } from "@/components/evaluation/terminal-model-table";
@@ -1823,9 +1825,11 @@ function SeparateInfoTable({
 
 function CompanyInformationCurrentTable({
   rows,
+  surveyDetails,
   companyCategoryFilter = false
 }: {
   rows: GoalSeparateInfoRow[];
+  surveyDetails?: SurveyDetails | null;
   companyCategoryFilter?: boolean;
 }) {
   if (!rows.length) {
@@ -1872,7 +1876,7 @@ function CompanyInformationCurrentTable({
                         <span>{row.title}</span>
                       </strong>
                       <span>{row.hasTarget ? formatCompanyGoalValue(row.title, row.target, row.targetIsPercent) : "-"}</span>
-                      <span>{formatCompanyGoalValue(row.title, row.actual, row.actualIsPercent)}</span>
+                      <span>{isSatisfactionCategory(row.title) ? <SurveyDetailsButton details={surveyDetails} label={formatNumberTwoDecimals(row.actual)} /> : formatCompanyGoalValue(row.title, row.actual, row.actualIsPercent)}</span>
                     </summary>
 
                     <div className="goal-company-information-store-wrap">
@@ -1903,7 +1907,7 @@ function CompanyInformationCurrentTable({
                                     : ""
                                 }
                               >
-                                {formatCompanyGoalValue(row.title, store.actual, store.actualIsPercent)}
+                                {isSatisfactionCategory(row.title) ? <SurveyDetailsButton details={surveyForStore(surveyDetails,store.storeCode)} label={formatNumberTwoDecimals(store.actual)} /> : formatCompanyGoalValue(row.title, store.actual, store.actualIsPercent)}
                               </td>
                             </tr>
                           ))}
@@ -2537,6 +2541,7 @@ function GoalCategoryCards({
 
 function EmployeeGoalCategoryTable({
   categories,
+  surveyDetails,
   terminalDetails,
   remainingDays = 0,
   productionRewardRows = [],
@@ -2547,6 +2552,7 @@ function EmployeeGoalCategoryTable({
   companyCategoryFilter = false
 }: {
   categories: GoalCategorySummary[];
+  surveyDetails?: SurveyDetails | null;
   terminalDetails?: TerminalDetails | null;
   remainingDays?: number;
   productionRewardRows?: GoalProductionRewardRow[];
@@ -2599,7 +2605,7 @@ function EmployeeGoalCategoryTable({
       >
         <div className="goal-employee-table-cell goal-employee-table-cell-title">{titleNode}</div>
         <div className="goal-employee-table-cell">{summary.targetUpdating ? "Güncelleniyor" : summary.hasTarget ? formatMetricNumber(summary.target) : "-"}</div>
-        <div className="goal-employee-table-cell">{formatMetricNumber(summary.actual)}</div>
+        <div className="goal-employee-table-cell">{isSatisfactionCategory(summary.title) ? <SurveyDetailsButton details={surveyDetails} label={formatNumberTwoDecimals(summary.actual)} /> : formatMetricNumber(summary.actual)}</div>
         <div className="goal-employee-table-cell">{summary.targetUpdating ? "Güncelleniyor" : summary.hasTarget ? formatMetricNumber(summary.remaining) : "-"}</div>
         <div className="goal-employee-table-cell">
           {summary.targetUpdating ? "Güncelleniyor" : summary.hasTarget && summary.actualPercent !== null ? formatPercent(summary.actualPercent) : "-"}
@@ -2844,7 +2850,7 @@ function EmployeeGoalCategoryTable({
                           : undefined
                     }
                   >
-                    {formatGoalValue(row.actual, row.actualIsPercent)}
+                    {isSatisfactionCategory(row.title) ? <SurveyDetailsButton details={surveyDetails} label={formatNumberTwoDecimals(row.actual)} /> : formatGoalValue(row.actual, row.actualIsPercent)}
                   </strong>
                 </div>
               </div>
@@ -3150,6 +3156,7 @@ function buildEmployeeDashboardSuccessRows(employeeRows: GoalActualRow[], daySta
 }
 
 function StoreGoalDashboard({
+  surveyDetails,
   storeName,
   categories,
   employeeRows = [],
@@ -3159,6 +3166,7 @@ function StoreGoalDashboard({
   colorBlindMode,
   dashboardScope = "store"
 }: {
+  surveyDetails?: SurveyDetails | null;
   storeName: string;
   categories: GoalCategorySummary[];
   employeeRows?: GoalActualRow[];
@@ -3322,7 +3330,7 @@ function StoreGoalDashboard({
                     {isSatisfaction ? (
                       <>
                         <span aria-hidden="true">{category.actual >= 4.4 ? "☺" : "☹"}</span>
-                        <strong>{displayValue}</strong>
+                        <strong><SurveyDetailsButton details={surveyDetails} label={displayValue} /></strong>
                       </>
                     ) : displayValue}
                   </div>
@@ -3448,6 +3456,7 @@ function StoreGoalDashboard({
 }
 
 function CompanyStoreSuccessDashboard({
+  surveyDetails,
   rows,
   satisfactionRows,
   employeeRows,
@@ -3457,6 +3466,7 @@ function CompanyStoreSuccessDashboard({
   colorBlindMode
 }: {
   rows: GoalStoreRow[];
+  surveyDetails?: SurveyDetails | null;
   satisfactionRows: GoalStoreRow[];
   employeeRows: GoalActualRow[];
   period: string;
@@ -3639,7 +3649,7 @@ function CompanyStoreSuccessDashboard({
                     {isSatisfaction ? (
                       <>
                         <span aria-hidden="true">{category.actual >= 4.4 ? "☺" : "☹"}</span>
-                        <strong>{displayValue}</strong>
+                        <strong><SurveyDetailsButton details={surveyDetails} label={displayValue} /></strong>
                       </>
                     ) : displayValue}
                   </div>
@@ -4294,6 +4304,9 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
           ? Array.from(new Set(activeEmployeeRows.map(row => row.personnelId).filter(Boolean)))
           : [user.id] })
     : null;
+  const surveyDetails = isCurrentMonth ? await fetchSurveyDetails(period, currentPeriod,
+    effectiveView === "company" ? {company:true} : effectiveView === "store" ? {storeCode:activeStoreName} : {personnelIds:canViewAll ? Array.from(new Set(activeEmployeeRows.map(row=>row.personnelId).filter(Boolean))) : [user.id]},
+    Object.fromEntries(employeeRows.filter(row=>row.personnelId&&row.employeeName).map(row=>[row.personnelId.trim().toLowerCase(),row.employeeName]))) : null;
   const activeEmployeeStoreCode = resolveStoreCodeFromEmployeeRows(activeEmployeeRows, storeNames, currentUserStoreName);
   const employeeScopedStoreCode = activeEmployeeStoreCode || currentUserStoreName;
   const employeeCategorySummaries = buildCategorySummaries(activeEmployeeCoreRows, dayStats.workedDays, dayStats.totalDays);
@@ -4715,6 +4728,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
           {effectivePanel === "dashboard" && effectiveView === "employee" ? (
             <>
             <StoreGoalDashboard
+              surveyDetails={surveyDetails}
               storeName={activeEmployeeName}
               categories={employeeCategorySummaries}
               period={period}
@@ -4723,6 +4737,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
               colorBlindMode={colorBlindDashboardMode}
               dashboardScope="employee"
             />
+            <EmployeeSurveySummary details={surveyDetails} />
             {isCurrentMonth ? <PersonnelQueryPanel
               personnelIds={Array.from(new Set(activeEmployeeRows.map((row) => row.personnelId).filter(Boolean)))}
               workedDays={dayStats.workedDays}
@@ -4730,6 +4745,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
             </>
           ) : effectivePanel === "dashboard" && effectiveView === "store" ? (
             <StoreGoalDashboard
+              surveyDetails={surveyDetails}
               storeName={activeStoreName}
               categories={[
                 ...storeCategorySummaries,
@@ -4747,6 +4763,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
             />
           ) : effectivePanel === "dashboard" && effectiveView === "company" ? (
             <CompanyStoreSuccessDashboard
+              surveyDetails={surveyDetails}
               rows={filteredStoreRows}
               satisfactionRows={separateInfoStoreRows}
               employeeRows={activeDashboardEmployeeRows}
@@ -5030,7 +5047,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                                         {row.valueType === "percent"
                                           ? formatPercent(store?.actual)
                                           : isSatisfactionCategory(row.title)
-                                            ? formatNumberTwoDecimals(store?.actual)
+                                            ? <SurveyDetailsButton details={surveyForStore(surveyDetails,storeCode)} label={formatNumberTwoDecimals(store?.actual)} />
                                             : formatNumber(store?.actual)}
                                       </span>
                                       {comparisonState ? (
@@ -5059,7 +5076,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                                 {row.valueType === "percent"
                                   ? formatPercent(row.companyActual)
                                   : isSatisfactionCategory(row.title)
-                                    ? formatNumberTwoDecimals(row.companyActual)
+                                    ? <SurveyDetailsButton details={surveyDetails} label={formatNumberTwoDecimals(row.companyActual)} />
                                     : formatNumber(row.companyActual)}
                               </td>
                             </tr>
@@ -5089,7 +5106,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                                       stateClass
                                     ].filter(Boolean).join(" ")}
                                   >
-                                    {store ? formatCompanyGoalValue(row.title, store.actual, store.actualIsPercent) : "-"}
+                                    {store ? isSatisfactionCategory(row.title) ? <SurveyDetailsButton details={surveyForStore(surveyDetails,storeCode)} label={formatNumberTwoDecimals(store.actual)} /> : formatCompanyGoalValue(row.title, store.actual, store.actualIsPercent) : "-"}
                                   </td>
                                 );
                               })}
@@ -5102,7 +5119,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                                     : ""
                                 }`}
                               >
-                                {formatCompanyGoalValue(row.title, row.actual, row.actualIsPercent)}
+                                {isSatisfactionCategory(row.title) ? <SurveyDetailsButton details={surveyDetails} label={formatNumberTwoDecimals(row.actual)} /> : formatCompanyGoalValue(row.title, row.actual, row.actualIsPercent)}
                               </td>
                             </tr>
                           ))}
@@ -5117,6 +5134,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                     <>
                       <EmployeeGoalCategoryTable
                         terminalDetails={terminalDetails}
+                        surveyDetails={surveyDetails}
                         categories={companyCategorySummaries}
                         remainingDays={dayStats.remainingDays}
                         emphasizeOpenGroups
@@ -5125,6 +5143,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                       />
                       <CompanyInformationCurrentTable
                         rows={companySeparateInfoRows}
+                        surveyDetails={surveyDetails}
                         companyCategoryFilter
                       />
                     </>
@@ -5135,6 +5154,7 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                   storeCategorySummaries.length || storeSeparateInfoRows.length ? (
                     <EmployeeGoalCategoryTable
                       terminalDetails={terminalDetails}
+                        surveyDetails={surveyDetails}
                       categories={storeCategorySummaries}
                       remainingDays={dayStats.remainingDays}
                       informationRows={storeSeparateInfoRows}
@@ -5147,12 +5167,14 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
                   <>
                     <EmployeeGoalCategoryTable
                       terminalDetails={terminalDetails}
+                        surveyDetails={surveyDetails}
                       categories={employeeCategorySummaries}
                       remainingDays={dayStats.remainingDays}
                       productionRewardRows={productionRewardRows}
                       productPointRows={productPointRows}
                     />
 
+                    <EmployeeSurveySummary details={surveyDetails} />
                     {isCurrentMonth ? <PersonnelProductSummary personnelIds={canViewAll
                       ? Array.from(new Set(activeEmployeeRows.map(row => row.personnelId).filter(Boolean)))
                       : [user.id]} /> : null}

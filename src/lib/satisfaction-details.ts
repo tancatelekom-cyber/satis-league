@@ -1,6 +1,7 @@
 export type SurveyEntry = { date: string; score: number; comment: string };
 export type SurveyPerson = { id: string; name: string; branch: string; average: number; entries: SurveyEntry[] };
-export type SurveyDetails = { people: SurveyPerson[]; error?: string };
+export type SurveyStoreScore = { storeCode: string; score: number | null };
+export type SurveyDetails = { people: SurveyPerson[]; error?: string; stores?: SurveyStoreScore[] };
 export type SurveyScope = { personnelIds: string[] } | { storeCode: string } | { company: true };
 export const surveyBranchKey = (value: string) => {
  const text=value.trim().toLocaleUpperCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -37,7 +38,14 @@ export function aggregateSurveyDetails(csv:string, period:string, scope:SurveySc
  return {people};
 }
 export function surveyForStore(details:SurveyDetails|null|undefined,storeCode:string):SurveyDetails|null {
- return details?{...details,people:details.people.filter(person=>surveyBranchKey(person.branch)===surveyBranchKey(storeCode))}:null;
+ return details?{...details,people:details.people.filter(person=>surveyBranchKey(person.branch)===surveyBranchKey(storeCode)),stores:details.stores?.filter(store=>surveyBranchKey(store.storeCode)===surveyBranchKey(storeCode))}:null;
+}
+export function withSurveyStoreScores(details:SurveyDetails|null, stores:SurveyStoreScore[], storeCode?:string):SurveyDetails|null {
+ if(!details)return null;
+ const unique=[...new Map(stores.map(store=>[surveyBranchKey(store.storeCode),store])).values()];
+ for(const person of details.people)if(!unique.some(store=>surveyBranchKey(store.storeCode)===surveyBranchKey(person.branch)))unique.push({storeCode:person.branch,score:null});
+ if(storeCode&&!unique.some(store=>surveyBranchKey(store.storeCode)===surveyBranchKey(storeCode)))unique.push({storeCode,score:null});
+ return {...details,stores:storeCode?unique.filter(store=>surveyBranchKey(store.storeCode)===surveyBranchKey(storeCode)):unique};
 }
 export async function fetchSurveyDetails(period:string,currentPeriod:string,scope:SurveyScope,names:Record<string,string>):Promise<SurveyDetails|null> {
  if(period!==currentPeriod)return null;

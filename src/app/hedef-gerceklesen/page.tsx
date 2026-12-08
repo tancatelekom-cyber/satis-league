@@ -1,4 +1,4 @@
-import { fetchSurveyDetails, surveyForStore, type SurveyDetails } from "@/lib/satisfaction-details";
+import { fetchSurveyDetails, surveyForStore, withSurveyStoreScores, type SurveyDetails } from "@/lib/satisfaction-details";
 import { SurveyDetailsButton, EmployeeSurveySummary } from "@/components/evaluation/survey-details";
 import { PersonnelProductSummary } from "@/components/evaluation/personnel-product-summary";
 import { fetchTerminalDetails, terminalKind, type TerminalDetails } from "@/lib/terminal-sales-details";
@@ -4304,9 +4304,16 @@ export default async function GoalActualPage({ searchParams }: GoalActualPagePro
           ? Array.from(new Set(activeEmployeeRows.map(row => row.personnelId).filter(Boolean)))
           : [user.id] })
     : null;
-  const surveyDetails = isCurrentMonth ? await fetchSurveyDetails(period, currentPeriod,
+  const fetchedSurveyDetails = isCurrentMonth ? await fetchSurveyDetails(period, currentPeriod,
     effectiveView === "company" ? {company:true} : effectiveView === "store" ? {storeCode:activeStoreName} : {personnelIds:canViewAll ? Array.from(new Set(activeEmployeeRows.map(row=>row.personnelId).filter(Boolean))) : [user.id]},
     Object.fromEntries(employeeRows.filter(row=>row.personnelId&&row.employeeName).map(row=>[row.personnelId.trim().toLowerCase(),row.employeeName]))) : null;
+  const surveyDetails = effectiveView === "employee" ? fetchedSurveyDetails : withSurveyStoreScores(
+    fetchedSurveyDetails,
+    [...filteredStoreRows, ...separateInfoStoreRows]
+      .filter(row => isSatisfactionCategory(row.mainCategory))
+      .map(row => ({storeCode: row.storeCode, score: row.actual})),
+    effectiveView === "store" ? activeStoreName : undefined
+  );
   const activeEmployeeStoreCode = resolveStoreCodeFromEmployeeRows(activeEmployeeRows, storeNames, currentUserStoreName);
   const employeeScopedStoreCode = activeEmployeeStoreCode || currentUserStoreName;
   const employeeCategorySummaries = buildCategorySummaries(activeEmployeeCoreRows, dayStats.workedDays, dayStats.totalDays);

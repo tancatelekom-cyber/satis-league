@@ -6,3 +6,4 @@
 
 .trigger.below,.person summary b.below{color:#b91c1c}
 .trigger.good,.person summary b.good{color:#15803d}
+.store{margin-top:18px}.storeHeading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px;background:#e6f1f2;border-radius:10px;color:#17344d}.storeHeading h3{margin:0;color:#17344d}.storeHeading strong{color:#17344d}

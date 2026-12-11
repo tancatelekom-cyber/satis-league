@@ -158,7 +158,7 @@ export default async function SeasonSalesPage({ searchParams }: SeasonSalesPageP
                   </form>
 
                   <form action={importAllActiveSeasonSalesAction} className="admin-form">
-                    <input name="redirectTo" type="hidden" value="/admin/sezon-satislari" />
+                    <input name="redirectTo" type="hidden" value="/admin/sezon-guncelle-sonuc" />
                     <input name="seasonId" type="hidden" value={data.selectedSeasonId} />
                     <input name="entryMonth" type="hidden" value={data.entryMonth} />
                     <p>Seçili ay ({data.entryMonth}) için tüm aktif sezonları günceller ve kaydeder. Diğer aylar ve pasif sezonlar değişmez.</p>

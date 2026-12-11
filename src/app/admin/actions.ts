@@ -12,6 +12,7 @@ import { syncTurkcellTariffs } from "@/lib/turkcell/tariff-sync";
 import { isPasswordEmailConfigured, sendGeneratedPasswordEmail } from "@/lib/email";
 
 const allowedAdminRedirects = new Set([
+  "/admin/sezon-guncelle-sonuc",
   "/sezon-satislarini-guncelle",
   "/admin",
   "/admin/sezonlar",

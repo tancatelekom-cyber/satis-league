@@ -1187,11 +1187,16 @@ export async function saveSeasonTableRowAction(formData: FormData) {
 }
 
 export async function saveSeasonTableAction(formData: FormData) {
-  return persistSeasonTable(formData);
+  await persistSeasonTable(formData);
 }
 
-async function persistSeasonTable(formData: FormData, successMessage = "Aylık sezon tablosu kaydedildi.") {
+async function persistSeasonTable(formData: FormData, successMessage = "Aylık sezon tablosu kaydedildi.", returnResult = false) {
   await requireAdminAccess();
+  const fail = (...args: Parameters<typeof redirectWithMessage>): never => {
+    if (returnResult) throw new Error(args[0]);
+    redirectWithMessage(...args);
+    throw new Error(args[0]);
+  };
   const redirectTo = getRedirectTo(formData);
   const supabase = createAdminClient();
   const seasonId = String(formData.get("seasonId") ?? "").trim();
@@ -1199,7 +1204,7 @@ async function persistSeasonTable(formData: FormData, successMessage = "Aylık s
   const entryDate = normalizeMonthInput(rawEntryMonth);
 
   if (!seasonId || !entryDate) {
-    redirectWithMessage("Tabloyu kaydetmek icin sezon ve ay zorunlu.", "error", redirectTo);
+    fail("Tabloyu kaydetmek icin sezon ve ay zorunlu.", "error", redirectTo);
   }
 
   const { start: monthStart, endExclusive: nextMonthStart, monthKey } = getMonthRange(entryDate!);
@@ -1209,7 +1214,7 @@ async function persistSeasonTable(formData: FormData, successMessage = "Aylık s
   ]);
 
   if (!season || !products) {
-    redirectWithMessage("Sezon veya urunler bulunamadi.", "error", redirectTo, { entryMonth: monthKey });
+    fail("Sezon veya urunler bulunamadi.", "error", redirectTo, { entryMonth: monthKey });
   }
 
   const safeSeason = season!;
@@ -1303,7 +1308,7 @@ async function persistSeasonTable(formData: FormData, successMessage = "Aylık s
             .eq("id", firstEntry.id);
 
           if (updateError) {
-            redirectWithMessage(`Tablo guncellenemedi: ${updateError.message}`, "error", redirectTo, {
+            fail(`Tablo guncellenemedi: ${updateError.message}`, "error", redirectTo, {
               entryMonth: monthKey
             });
           }
@@ -1321,7 +1326,7 @@ async function persistSeasonTable(formData: FormData, successMessage = "Aylık s
           const { error: insertError } = await supabase.from("season_sales_entries").insert(payload);
 
           if (insertError) {
-            redirectWithMessage(`Tabloya eklenemedi: ${insertError.message}`, "error", redirectTo, {
+            fail(`Tabloya eklenemedi: ${insertError.message}`, "error", redirectTo, {
               entryMonth: monthKey
             });
           }
@@ -1336,7 +1341,7 @@ async function persistSeasonTable(formData: FormData, successMessage = "Aylık s
           );
 
         if (deleteError) {
-          redirectWithMessage(`Eski ay verisi silinemedi: ${deleteError.message}`, "error", redirectTo, {
+          fail(`Eski ay verisi silinemedi: ${deleteError.message}`, "error", redirectTo, {
             entryMonth: monthKey
           });
         }
@@ -1347,10 +1352,51 @@ async function persistSeasonTable(formData: FormData, successMessage = "Aylık s
   revalidatePath("/admin");
   revalidatePath("/lig");
   revalidatePath("/admin/sezon-satislari");
+  if (returnResult) return successMessage;
   redirectWithMessage(successMessage, "success", redirectTo, { seasonId, entryMonth: monthKey });
 }
 
 export async function importSeasonSalesFromSheetAction(formData: FormData) {
+  await requireAdminAccess();
+  let message: string;
+  let failed = false;
+  try { message = (await importSeasonSalesFromSheet(formData))!; }
+  catch (error) { failed = true; message = error instanceof Error ? error.message : "Sezon kaydedilemedi."; }
+  redirectWithMessage(message, failed ? "error" : "success", getRedirectTo(formData), {
+    seasonId: String(formData.get("seasonId") ?? ""), entryMonth: String(formData.get("entryMonth") ?? "")
+  });
+}
+
+export async function importAllActiveSeasonSalesAction(formData: FormData) {
+  await requireAdminAccess();
+  const redirectTo = getRedirectTo(formData);
+  const entryMonth = String(formData.get("entryMonth") ?? "").trim();
+  const seasonId = String(formData.get("seasonId") ?? "").trim();
+  if (!normalizeMonthInput(entryMonth)) redirectWithMessage("Geçerli bir ay seçin.", "error", redirectTo);
+  const {data: seasons, error} = await createAdminClient().from("seasons").select("id, name").eq("is_active", true).order("name");
+  if (error) redirectWithMessage(`Aktif sezonlar okunamadı: ${error.message}`, "error", redirectTo, {seasonId, entryMonth});
+  if (!seasons?.length) redirectWithMessage("Güncellenecek aktif sezon bulunamadı.", "error", redirectTo, {seasonId, entryMonth});
+  let rows: Awaited<ReturnType<typeof fetchSeasonSalesSheetRows>>;
+  try { rows = await fetchSeasonSalesSheetRows(); }
+  catch (error) { redirectWithMessage(error instanceof Error ? error.message : "Google Sheet okunamadı.", "error", redirectTo, {seasonId, entryMonth}); }
+  const results: string[] = [];
+  let errors = 0;
+  for (const season of seasons!) {
+    const data = new FormData();
+    data.set("seasonId", season.id); data.set("entryMonth", entryMonth); data.set("redirectTo", redirectTo);
+    try {
+      const result = await importSeasonSalesFromSheet(data, rows!);
+      results.push(`${season.name}: ${result}`);
+    } catch (error) {
+      errors++;
+      results.push(`${season.name}: ${error instanceof Error ? error.message : "Kayıt tamamlanamadı."}`);
+    }
+  }
+  redirectWithMessage(`${entryMonth} — ${seasons!.length - errors}/${seasons!.length} aktif sezon güncellendi. ${results.join(" | ")}`, errors ? "error" : "success", redirectTo, {seasonId, entryMonth});
+}
+
+async function importSeasonSalesFromSheet(formData: FormData, cachedRows?: Awaited<ReturnType<typeof fetchSeasonSalesSheetRows>>) {
+  const fail = (...args: Parameters<typeof redirectWithMessage>): never => { throw new Error(args[0]); };
   await requireAdminAccess();
   const redirectTo = getRedirectTo(formData);
   const supabase = createAdminClient();
@@ -1359,7 +1405,7 @@ export async function importSeasonSalesFromSheetAction(formData: FormData) {
   const entryDate = normalizeMonthInput(rawEntryMonth);
 
   if (!seasonId || !entryDate) {
-    redirectWithMessage("Sheet'ten veri cekmek icin sezon ve ay secin.", "error", redirectTo);
+    fail("Sheet'ten veri cekmek icin sezon ve ay secin.", "error", redirectTo);
   }
 
   const { start: monthStart, endExclusive: nextMonthStart, monthKey } = getMonthRange(entryDate!);
@@ -1373,7 +1419,7 @@ export async function importSeasonSalesFromSheetAction(formData: FormData) {
   ]);
 
   if (!season || !products) {
-    redirectWithMessage("Secili sezon veya urunleri bulunamadi.", "error", redirectTo, {
+    fail("Secili sezon veya urunleri bulunamadi.", "error", redirectTo, {
       seasonId,
       entryMonth: monthKey
     });
@@ -1381,9 +1427,9 @@ export async function importSeasonSalesFromSheetAction(formData: FormData) {
 
   let sheetRows: Awaited<ReturnType<typeof fetchSeasonSalesSheetRows>> = [];
   try {
-    sheetRows = await fetchSeasonSalesSheetRows();
+    sheetRows = cachedRows ?? await fetchSeasonSalesSheetRows();
   } catch (error) {
-    redirectWithMessage(
+    fail(
       error instanceof Error ? error.message : "Google Sheet verisi okunamadi.",
       "error",
       redirectTo,
@@ -1400,7 +1446,7 @@ export async function importSeasonSalesFromSheetAction(formData: FormData) {
   });
 
   if (relevantRows.length === 0) {
-    redirectWithMessage("Secili sezon ve ay icin Google Sheet'te aktarilacak veri bulunamadi.", "error", redirectTo, {
+    fail("Secili sezon ve ay icin Google Sheet'te aktarilacak veri bulunamadi.", "error", redirectTo, {
       seasonId,
       entryMonth: monthKey
     });
@@ -1455,7 +1501,7 @@ export async function importSeasonSalesFromSheetAction(formData: FormData) {
   });
 
   if (groupedQuantities.size === 0) {
-    redirectWithMessage("Sheet satırları sezon ürünleri ve kişilerle eşleşmedi. Mevcut kayıtlar değiştirilmedi.", "error", redirectTo, {seasonId, entryMonth: monthKey});
+    fail("Sheet satırları sezon ürünleri ve kişilerle eşleşmedi. Mevcut kayıtlar değiştirilmedi.", "error", redirectTo, {seasonId, entryMonth: monthKey});
   }
 
   const { data: previousRows, error: previousError } = await supabase
@@ -1465,7 +1511,7 @@ export async function importSeasonSalesFromSheetAction(formData: FormData) {
     .gte("entry_date", monthStart)
     .lt("entry_date", nextMonthStart);
   if (previousError) {
-    redirectWithMessage(`Mevcut ay kayıtları okunamadı: ${previousError.message}`, "error", redirectTo, {seasonId, entryMonth: monthKey});
+    fail(`Mevcut ay kayıtları okunamadı: ${previousError.message}`, "error", redirectTo, {seasonId, entryMonth: monthKey});
   }
   const targetIds = new Set([...groupedQuantities.values()].map(row => row.targetId));
   for (const row of previousRows ?? []) {
@@ -1483,7 +1529,7 @@ export async function importSeasonSalesFromSheetAction(formData: FormData) {
   }
   const skipped = skippedMissingProfile + skippedMissingStore + skippedMissingProduct;
   return persistSeasonTable(tableData,
-    `Google Sheet verileri çekildi ve aylık tablo kaydedildi. ${relevantRows.length} satır okundu.${skipped ? ` ${skipped} eşleşmeyen satır atlandı.` : ""}`
+    `Google Sheet verileri çekildi ve aylık tablo kaydedildi. ${relevantRows.length} satır okundu.${skipped ? ` ${skipped} eşleşmeyen satır atlandı.` : ""}`, true
   );
 }
 

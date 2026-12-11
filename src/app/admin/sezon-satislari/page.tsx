@@ -2,6 +2,7 @@ import { SeasonSalesFilters, SeasonSheetSaveButton } from "@/components/admin/se
 import {
   deleteSeasonSaleAction,
   importSeasonSalesFromSheetAction,
+  importAllActiveSeasonSalesAction,
   saveSeasonTableAction,
   updateSeasonSaleAction
 } from "@/app/admin/actions";
@@ -10,6 +11,8 @@ import { AdminSetupNotice } from "@/components/admin/admin-setup-notice";
 import { requireAdminAccess } from "@/lib/auth/require-admin";
 import { getAdminDashboardData } from "@/lib/admin/get-admin-dashboard-data";
 import { isSupabaseAdminConfigured } from "@/lib/supabase/config";
+
+export const maxDuration = 300;
 
 type SeasonSalesPageProps = {
   searchParams?: Promise<{
@@ -152,6 +155,14 @@ export default async function SeasonSalesPage({ searchParams }: SeasonSalesPageP
                     <div className="auth-actions">
                       <SeasonSheetSaveButton />
                     </div>
+                  </form>
+
+                  <form action={importAllActiveSeasonSalesAction} className="admin-form">
+                    <input name="redirectTo" type="hidden" value="/admin/sezon-satislari" />
+                    <input name="seasonId" type="hidden" value={data.selectedSeasonId} />
+                    <input name="entryMonth" type="hidden" value={data.entryMonth} />
+                    <p>Seçili ay ({data.entryMonth}) için tüm aktif sezonları günceller ve kaydeder. Diğer aylar ve pasif sezonlar değişmez.</p>
+                    <div className="auth-actions"><SeasonSheetSaveButton allActive /></div>
                   </form>
 
                   <form action={saveSeasonTableAction} className="season-entry-row-form">

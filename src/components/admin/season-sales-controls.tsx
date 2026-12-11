@@ -15,9 +15,9 @@ export function SeasonSalesFilters({ children }: { children: ReactNode }) {
   );
 }
 
-export function SeasonSheetSaveButton() {
+export function SeasonSheetSaveButton({ allActive = false }: { allActive?: boolean }) {
   const { pending } = useFormStatus();
   return <button className="tiny-button approve" type="submit" disabled={pending} aria-busy={pending}>
-    {pending ? "Veriler çekiliyor ve kaydediliyor…" : "Google Sheet’ten çek ve kaydet"}
+    {pending ? "Veriler çekiliyor ve kaydediliyor…" : allActive ? "Tüm aktif sezonları çek ve kaydet" : "Google Sheet’ten çek ve kaydet"}
   </button>;
 }

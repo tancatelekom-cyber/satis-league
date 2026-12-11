@@ -1,3 +1,4 @@
+import { canOpenSeasonUpdate } from "@/lib/season-update-access";
 import type { Metadata, Viewport } from "next";
 import { AuthGate } from "@/components/auth/auth-gate";
 import { AppShellHeader } from "@/components/app-shell-header";
@@ -44,6 +45,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   let isAdmin = false;
+  let canUpdateSeasons = false;
   let canEvaluate = false;
   let canOpenEvaluationPresentation = false;
   let canOpenWorkSchedule = false;
@@ -68,6 +70,7 @@ export default async function RootLayout({
         .eq("id", user.id)
         .single();
 
+      canUpdateSeasons = canOpenSeasonUpdate(user.id, profile?.approval);
       isAdmin = profile?.role === "admin" && profile?.approval === "approved";
       canEvaluate =
         profile?.approval === "approved" &&
@@ -153,6 +156,7 @@ export default async function RootLayout({
             initialCanOpenWebKontor={canOpenWebKontor}
             initialCanOpenMissingDocs={canOpenMissingDocs}
             initialCanOpenCash={canOpenCash}
+            initialCanUpdateSeasons={canUpdateSeasons}
             initialDashboardRole={dashboardRole}
             initialPendingRequestCount={pendingRequestCount}
           />

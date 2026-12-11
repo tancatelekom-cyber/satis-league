@@ -42,6 +42,7 @@ function isActive(pathname: string, href: string) {
 
 type AppShellHeaderProps = {
   initialIsAdmin?: boolean;
+  initialCanUpdateSeasons?: boolean;
   initialCanEvaluate?: boolean;
   initialCanOpenEvaluationPresentation?: boolean;
   initialCanOpenWorkSchedule?: boolean;
@@ -64,6 +65,7 @@ type HeaderSuccessData = {
 
 export function AppShellHeader({
   initialIsAdmin = false,
+  initialCanUpdateSeasons = false,
   initialCanEvaluate = false,
   initialCanOpenEvaluationPresentation = false,
   initialCanOpenWorkSchedule = false,
@@ -160,10 +162,13 @@ export function AppShellHeader({
     const itemsWithKvk = initialIsAdmin || initialDashboardRole === "management"
       ? [...itemsWithTraffic, { href: "/kvk-takip", label: "KVK Takip", mobileLabel: "KVK", icon: "📋" }]
       : itemsWithTraffic;
-    return initialIsAdmin
-      ? [...itemsWithKvk, { href: "/admin", label: "Admin Paneli", mobileLabel: "Admin", icon: "⚙️" }]
+    const finalItems = initialCanUpdateSeasons
+      ? [...itemsWithKvk, {href: "/sezon-satislarini-guncelle", label: "Sezon satışlarını güncelle", mobileLabel: "Sezon Güncelle", icon: "🔄"}]
       : itemsWithKvk;
-  }, [initialCanOpenCash, initialCanEvaluate, initialCanOpenEvaluationPresentation, initialCanOpenManagerPrime, initialCanOpenMissingDocs, initialCanOpenRevenueExpense, initialCanOpenWebKontor, initialCanOpenWorkSchedule, initialDashboardRole, initialIsAdmin]);
+    return initialIsAdmin
+      ? [...finalItems, { href: "/admin", label: "Admin Paneli", mobileLabel: "Admin", icon: "⚙️" }]
+      : finalItems;
+  }, [initialCanUpdateSeasons, initialCanOpenCash, initialCanEvaluate, initialCanOpenEvaluationPresentation, initialCanOpenManagerPrime, initialCanOpenMissingDocs, initialCanOpenRevenueExpense, initialCanOpenWebKontor, initialCanOpenWorkSchedule, initialDashboardRole, initialIsAdmin]);
 
   return (
     <header className="topbar topbar-app">

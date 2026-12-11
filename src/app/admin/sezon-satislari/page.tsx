@@ -1,3 +1,4 @@
+import { SeasonSalesFilters, SeasonSheetSaveButton } from "@/components/admin/season-sales-controls";
 import {
   deleteSeasonSaleAction,
   importSeasonSalesFromSheetAction,
@@ -39,7 +40,7 @@ export default async function SeasonSalesPage({ searchParams }: SeasonSalesPageP
     <main>
       <h1 className="page-title">Sezon Satislari</h1>
       <p className="page-subtitle">
-        Sezon puanlarini sadece admin girer. Ay secin, o aya ait veriyi tabloda gorun ve ay boyunca ayni tabloyu tekrar tekrar guncelleyin.
+        Sezon puanlarini sadece admin girer. Sezon veya ay seçtiğinizde kayıtlı veriler otomatik açılır. Google Sheet verilerini tek butonla çekip kaydedebilirsiniz.
       </p>
 
       {params?.message ? (
@@ -96,7 +97,7 @@ export default async function SeasonSalesPage({ searchParams }: SeasonSalesPageP
                     Isimleri secmeyin; satirlarin karsisina o ayin rakamlarini yazin. Tekrar geldiginde ayni ayin mevcut verisi tabloda dolu gelir.
                   </p>
 
-                  <form className="admin-form" method="get">
+                  <SeasonSalesFilters>
                     <div className="auth-grid">
                       <label className="field">
                         <span>Sezon Secin</span>
@@ -125,12 +126,7 @@ export default async function SeasonSalesPage({ searchParams }: SeasonSalesPageP
                         />
                       </label>
                     </div>
-                    <div className="auth-actions">
-                      <button className="tiny-button approve" type="submit">
-                        Ayi Ac
-                      </button>
-                    </div>
-                  </form>
+                  </SeasonSalesFilters>
 
                   {data.seasonMonthOptions.length > 0 ? (
                     <div className="filter-chip-row">
@@ -151,12 +147,10 @@ export default async function SeasonSalesPage({ searchParams }: SeasonSalesPageP
                     <input name="seasonId" type="hidden" value={data.activeSeason?.id ?? ""} />
                     <input name="entryMonth" type="hidden" value={data.entryMonth} />
                     <div className="message-box success-box">
-                      Google Sheet'ten Veri Cek butonu, sadece secili sezon ve secili ay icin kayitlari gunceller.
+                      Seçili sezon ve ayın verilerini Google Sheet’ten çeker ve doğrudan kaydeder. Ayrıca tabloyu kaydetmeniz gerekmez.
                     </div>
                     <div className="auth-actions">
-                      <button className="tiny-button approve" type="submit">
-                        Google Sheet&apos;ten Veri Cek
-                      </button>
+                      <SeasonSheetSaveButton />
                     </div>
                   </form>
 
@@ -206,7 +200,7 @@ export default async function SeasonSalesPage({ searchParams }: SeasonSalesPageP
 
                     <div className="auth-actions season-entry-actions">
                       <button className="tiny-button approve season-entry-save" type="submit">
-                        Tum Tabloyu Kaydet
+                        Elle yaptığım değişiklikleri kaydet
                       </button>
                     </div>
                   </form>

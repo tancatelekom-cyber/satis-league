@@ -1525,6 +1525,7 @@ export async function importSeasonSalesFromSheetAction(formData: FormData) {
   }
 
   revalidatePath("/admin");
+  revalidatePath("/admin/sezon-satislari");
   revalidatePath("/lig");
 
   const detailParts = [
@@ -1542,7 +1543,7 @@ export async function importSeasonSalesFromSheetAction(formData: FormData) {
     detailParts.push(`${skippedMissingProduct} urun eslesmedi`);
   }
 
-  redirectWithMessage(`Google Sheet verisi guncellendi. ${detailParts.join(", ")}.`, "success", redirectTo, {
+  redirectWithMessage(`Google Sheet verileri çekildi ve kaydedildi. ${detailParts.join(", ")}.`, "success", redirectTo, {
     seasonId,
     entryMonth: monthKey
   });

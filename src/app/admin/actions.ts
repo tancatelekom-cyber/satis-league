@@ -1187,6 +1187,10 @@ export async function saveSeasonTableRowAction(formData: FormData) {
 }
 
 export async function saveSeasonTableAction(formData: FormData) {
+  return persistSeasonTable(formData);
+}
+
+async function persistSeasonTable(formData: FormData, successMessage = "Aylık sezon tablosu kaydedildi.") {
   await requireAdminAccess();
   const redirectTo = getRedirectTo(formData);
   const supabase = createAdminClient();
@@ -1342,7 +1346,8 @@ export async function saveSeasonTableAction(formData: FormData) {
 
   revalidatePath("/admin");
   revalidatePath("/lig");
-  redirectWithMessage("Aylik sezon tablosu kaydedildi.", "success", redirectTo, { entryMonth: monthKey });
+  revalidatePath("/admin/sezon-satislari");
+  redirectWithMessage(successMessage, "success", redirectTo, { seasonId, entryMonth: monthKey });
 }
 
 export async function importSeasonSalesFromSheetAction(formData: FormData) {
@@ -1449,104 +1454,37 @@ export async function importSeasonSalesFromSheetAction(formData: FormData) {
     });
   });
 
-  const { error: deleteError } = await supabase
+  if (groupedQuantities.size === 0) {
+    redirectWithMessage("Sheet satırları sezon ürünleri ve kişilerle eşleşmedi. Mevcut kayıtlar değiştirilmedi.", "error", redirectTo, {seasonId, entryMonth: monthKey});
+  }
+
+  const { data: previousRows, error: previousError } = await supabase
     .from("season_sales_entries")
-    .delete()
+    .select("target_profile_id, target_store_id")
     .eq("season_id", seasonId)
     .gte("entry_date", monthStart)
     .lt("entry_date", nextMonthStart);
-
-  if (deleteError) {
-    redirectWithMessage(`Secili ayin eski verisi silinemedi: ${deleteError.message}`, "error", redirectTo, {
-      seasonId,
-      entryMonth: monthKey
-    });
+  if (previousError) {
+    redirectWithMessage(`Mevcut ay kayıtları okunamadı: ${previousError.message}`, "error", redirectTo, {seasonId, entryMonth: monthKey});
   }
-
-  const payloads = [];
-  for (const groupedRow of groupedQuantities.values()) {
-    if (groupedRow.quantity <= 0) {
-      continue;
-    }
-
-    const sale =
-      season!.mode === "employee"
-        ? await calculateEmployeeSeasonSale({
-            seasonId,
-            productId: groupedRow.productId,
-            targetProfileId: groupedRow.targetId,
-            quantity: groupedRow.quantity
-          })
-        : await calculateStoreSeasonSale({
-            seasonId,
-            productId: groupedRow.productId,
-            targetStoreId: groupedRow.targetId,
-            quantity: groupedRow.quantity
-          });
-
-    payloads.push(
-      season!.mode === "employee"
-        ? {
-            season_id: seasonId,
-            product_id: sale.productId,
-            product_name: sale.productName,
-            entry_date: entryDate,
-            target_profile_id: groupedRow.targetId,
-            target_store_id: null,
-            quantity: groupedRow.quantity,
-            raw_score: sale.rawScore,
-            score: sale.weightedScore,
-            note: "Google Sheet'ten aktarıldı"
-          }
-        : {
-            season_id: seasonId,
-            product_id: sale.productId,
-            product_name: sale.productName,
-            entry_date: entryDate,
-            target_profile_id: null,
-            target_store_id: groupedRow.targetId,
-            quantity: groupedRow.quantity,
-            raw_score: sale.rawScore,
-            score: sale.weightedScore,
-            note: "Google Sheet'ten aktarıldı"
-          }
-    );
+  const targetIds = new Set([...groupedQuantities.values()].map(row => row.targetId));
+  for (const row of previousRows ?? []) {
+    const targetId = season!.mode === "employee" ? row.target_profile_id : row.target_store_id;
+    if (targetId) targetIds.add(targetId);
   }
-
-  if (payloads.length > 0) {
-    const { error: insertError } = await supabase.from("season_sales_entries").insert(payloads);
-
-    if (insertError) {
-      redirectWithMessage(`Google Sheet verisi kaydedilemedi: ${insertError.message}`, "error", redirectTo, {
-        seasonId,
-        entryMonth: monthKey
-      });
+  const tableData = new FormData();
+  tableData.set("redirectTo", redirectTo);
+  tableData.set("seasonId", seasonId);
+  tableData.set("entryMonth", monthKey);
+  for (const targetId of targetIds) {
+    for (const productId of productIdSet) {
+      tableData.set(`qty__${targetId}__${productId}`, String(groupedQuantities.get(`${targetId}__${productId}`)?.quantity ?? 0));
     }
   }
-
-  revalidatePath("/admin");
-  revalidatePath("/admin/sezon-satislari");
-  revalidatePath("/lig");
-
-  const detailParts = [
-    `${relevantRows.length} satir okundu`,
-    `${payloads.length} kayit yazildi`
-  ];
-
-  if (skippedMissingProfile > 0) {
-    detailParts.push(`${skippedMissingProfile} profil atlandi`);
-  }
-  if (skippedMissingStore > 0) {
-    detailParts.push(`${skippedMissingStore} magaza eslesmedi`);
-  }
-  if (skippedMissingProduct > 0) {
-    detailParts.push(`${skippedMissingProduct} urun eslesmedi`);
-  }
-
-  redirectWithMessage(`Google Sheet verileri çekildi ve kaydedildi. ${detailParts.join(", ")}.`, "success", redirectTo, {
-    seasonId,
-    entryMonth: monthKey
-  });
+  const skipped = skippedMissingProfile + skippedMissingStore + skippedMissingProduct;
+  return persistSeasonTable(tableData,
+    `Google Sheet verileri çekildi ve aylık tablo kaydedildi. ${relevantRows.length} satır okundu.${skipped ? ` ${skipped} eşleşmeyen satır atlandı.` : ""}`
+  );
 }
 
 export async function updateStoreAction(formData: FormData) {
